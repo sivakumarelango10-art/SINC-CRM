@@ -9,6 +9,8 @@ describe("role permissions",()=>{
  it("allows managers to manage companies",()=>expect(hasPermission("manager","companies.manage")).toBe(true));
  it("allows marketing to create leads",()=>expect(hasPermission("marketing","leads.create")).toBe(true));
  it("allows sales to create deals",()=>expect(hasPermission("sales","deals.create")).toBe(true));
+ it("allows support to manage tasks",()=>expect(hasPermission("support","tasks.manage")).toBe(true));
+ it("does not allow viewers to manage tasks",()=>expect(hasPermission("viewer","tasks.manage")).toBe(false));
  it("does not allow marketing to manage deals",()=>expect(hasPermission("marketing","deals.manage")).toBe(false));
  it("keeps owner permissions explicit",()=>expect(getRolePermissions("owner")).toContain("settings.manage"));
 });
