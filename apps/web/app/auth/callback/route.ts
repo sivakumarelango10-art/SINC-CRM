@@ -7,7 +7,12 @@ type CookieToSet = {name:string;value:string;options:CookieOptions};
 export async function GET(request:NextRequest){
  const code=request.nextUrl.searchParams.get("code");
  const next=request.nextUrl.searchParams.get("next");
- const destination=new URL(next?.startsWith("/")?next:"/app/onboarding",request.url);
+ const requestOrigin=new URL(request.url).origin;
+ let destination=new URL("/app/onboarding",request.url);
+ if(next){
+  const candidate=new URL(next,request.url);
+  if(candidate.origin===requestOrigin)destination=candidate;
+ }
  if(!code)return NextResponse.redirect(new URL("/login?error=auth_callback",request.url));
  const url=process.env.NEXT_PUBLIC_SUPABASE_URL, key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
  if(!url||!key)return NextResponse.redirect(new URL("/login?error=auth_config",request.url));
