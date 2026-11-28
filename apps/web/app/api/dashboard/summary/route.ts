@@ -17,6 +17,7 @@ export async function GET(){
    supabase.from("leads").select("source").eq("organization_id",organizationId).limit(500)
   ]);
   for(const result of [organization,profile,metrics,recentDeals,recentActivities,leadSources])if(result.error)throw result.error;
+  if(!organization.data)return NextResponse.json({error:"Workspace not found"},{status:404});
   const sourceCounts=new Map<string,number>();
   for(const lead of leadSources.data??[]){const key=lead.source?.trim()||"Other";sourceCounts.set(key,(sourceCounts.get(key)??0)+1);}
   const totalSources=[...sourceCounts.values()].reduce((sum,count)=>sum+count,0);
