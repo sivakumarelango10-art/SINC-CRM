@@ -11,6 +11,7 @@ describe("role permissions",()=>{
  it("allows sales to create deals",()=>expect(hasPermission("sales","deals.create")).toBe(true));
  it("allows support to manage tasks",()=>expect(hasPermission("support","tasks.manage")).toBe(true));
  it("allows support to log activities",()=>expect(hasPermission("support","activities.create")).toBe(true));
+ it("allows sales to log activities",()=>expect(hasPermission("sales","activities.create")).toBe(true));
  it("does not allow viewers to create activities",()=>expect(hasPermission("viewer","activities.create")).toBe(false));
  it("does not allow viewers to manage tasks",()=>expect(hasPermission("viewer","tasks.manage")).toBe(false));
  it("does not allow marketing to manage deals",()=>expect(hasPermission("marketing","deals.manage")).toBe(false));
