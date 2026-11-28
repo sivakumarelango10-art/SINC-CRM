@@ -9,6 +9,7 @@ Implemented and covered by GitHub CI:
 - Tenant-scoped contacts, companies, leads and deals
 - Task creation, assignment defaults, due dates, priorities and status updates
 - Activity timeline for notes, calls, meetings, email, SMS and WhatsApp
+- Secure active-workspace switching with membership-verified HttpOnly cookies
 - Role-based API authorization and matching Supabase row-level security policies
 - Workspace-aware dashboard summary and live metric aggregation (migration 0008)
 
@@ -16,7 +17,7 @@ Still required before production:
 - Provision a dedicated Supabase project and apply migrations 0001–0009
 - Run live RLS/tenant-isolation tests against the actual Supabase project
 - Connect and verify the Vercel project, environment variables and production build logs
-- Finish team invitations, workspace switching, billing, workflow execution, calendar, integrations and export/reporting workflows
+- Finish team invitations, billing, workflow execution, calendar, integrations and export/reporting workflows
 - Complete backup/restore, monitoring and independent security review
 
 Passing GitHub CI is necessary but does not prove that a live Supabase deployment or all production security controls are correct.
