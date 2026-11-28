@@ -1,5 +1,7 @@
-import {createServerClient} from "@supabase/ssr";
+import {createServerClient,type CookieOptions} from "@supabase/ssr";
 import {NextResponse,type NextRequest} from "next/server";
+
+type CookieToSet = {name:string;value:string;options:CookieOptions};
 
 export async function proxy(request:NextRequest){
  let supabaseResponse=NextResponse.next({request});
@@ -8,7 +10,7 @@ export async function proxy(request:NextRequest){
  if(!url||!key)return supabaseResponse;
  const supabase=createServerClient(url,key,{cookies:{
   getAll:()=>request.cookies.getAll(),
-  setAll:(values)=>{
+  setAll:(values:CookieToSet[])=>{
    values.forEach(({name,value})=>request.cookies.set(name,value));
    supabaseResponse=NextResponse.next({request});
    values.forEach(({name,value,options})=>supabaseResponse.cookies.set(name,value,options));
