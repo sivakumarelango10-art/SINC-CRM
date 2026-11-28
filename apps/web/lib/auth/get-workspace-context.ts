@@ -11,7 +11,7 @@ export async function getWorkspaceContext(){
  const cookieStore=await cookies();
  const activeOrganizationId=cookieStore.get("sinc_org_id")?.value;
  const buildMembershipQuery=()=>supabase.from("organization_members").select("organization_id,role")
-  .eq("user_id",profile.id).eq("status","ACTIVE").order("created_at",{ascending:true});
+  .eq("user_id",profile.id).eq("status","ACTIVE").order("joined_at",{ascending:true});
  let membershipQuery=buildMembershipQuery();
  if(activeOrganizationId)membershipQuery=membershipQuery.eq("organization_id",activeOrganizationId);
  let {data:membership,error:membershipError}=await membershipQuery.limit(1).maybeSingle();
