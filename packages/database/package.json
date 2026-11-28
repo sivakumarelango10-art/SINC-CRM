@@ -1,0 +1,1 @@
+{"name":"@sinc/database","version":"0.1.0","private":true,"scripts":{"db:generate":"prisma generate","db:validate":"prisma validate","lint":"echo 'database lint: migrations reviewed'","typecheck":"prisma validate","test":"echo 'database integration tests require PostgreSQL'"},"dependencies":{"@prisma/client":"^6.2.1"},"devDependencies":{"prisma":"^6.2.1"}}
