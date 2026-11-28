@@ -1,8 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {getRolePermissions,hasPermission} from "@sinc/permissions";
-import {createCompanySchema,createContactSchema,createDealSchema,createLeadSchema,createTaskSchema,paginationSchema} from "@sinc/validation";
+import {createCompanySchema,createContactSchema,createDealSchema,createLeadSchema,createTaskSchema,paginationSchema,updateTaskStatusSchema} from "@sinc/validation";
 import {parsePaginationParams} from "./http/pagination";
-import {updateTaskStatusSchema} from "@sinc/validation";
 describe("role permissions",()=>{
  it("allows sales to create contacts",()=>expect(hasPermission("sales","contacts.create")).toBe(true));
  it("does not allow viewers to create contacts",()=>expect(hasPermission("viewer","contacts.create")).toBe(false));
