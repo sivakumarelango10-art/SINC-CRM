@@ -41,6 +41,8 @@ export async function POST(request:NextRequest){
   const {data:profile,error:profileError}=await supabase.from("users").select("id").eq("auth_user_id",user.id).single();
   if(profileError||!profile)return NextResponse.json({error:"User profile unavailable"},{status:409});
   const input=parsed.data;
+  if(input.contactId&&!hasPermission(role as Role,"contacts.view"))return NextResponse.json({error:"Contact access is not permitted"},{status:403});
+  if(input.dealId&&!hasPermission(role as Role,"deals.view"))return NextResponse.json({error:"Deal access is not permitted"},{status:403});
   const {data,error}=await supabase.from("activities").insert({
    organization_id:organizationId,actor_id:profile.id,type:input.type,subject:input.subject,body:input.body||null,
    contact_id:input.contactId??null,deal_id:input.dealId??null,occurred_at:input.occurredAt?.toISOString()??new Date().toISOString()
