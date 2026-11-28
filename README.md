@@ -6,7 +6,7 @@ A multi-tenant customer relationship platform for SaaS and isolated private depl
 This is an implementation foundation, not yet a production-ready CRM. The overview is a design preview with sample metrics. Operational CRM modules, live dashboard data, billing and workflow execution still require implementation and verification.
 
 ## Requirements
-- Node.js 20.11+
+- Node.js 24.22+
 - pnpm 9+
 - Supabase project (PostgreSQL + Auth)
 

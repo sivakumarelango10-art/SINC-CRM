@@ -1,17 +1,84 @@
-generator client {\n provider = "prisma-client-js"\n}
-datasource db {\n provider = "postgresql"\n url = env("DATABASE_URL")\n directUrl = env("DIRECT_URL")\n}
-enum OrganizationMode { SAAS PRIVATE }
-enum MemberStatus { INVITED ACTIVE SUSPENDED }
-enum RecordStatus { ACTIVE ARCHIVED }
-enum LeadStatus { NEW CONTACTED QUALIFIED UNQUALIFIED CONVERTED }
-enum DealStatus { OPEN WON LOST }
-enum TaskStatus { TODO IN_PROGRESS DONE CANCELLED }
-enum TaskPriority { LOW MEDIUM HIGH URGENT }
-enum ActivityType { NOTE EMAIL CALL MEETING SMS WHATSAPP SYSTEM }
-enum TicketStatus { OPEN IN_PROGRESS WAITING RESOLVED CLOSED }
-enum TicketPriority { LOW NORMAL HIGH URGENT }
-enum WorkflowStatus { DRAFT ACTIVE PAUSED ARCHIVED }
-enum InvoiceStatus { DRAFT SENT PARTIALLY_PAID PAID OVERDUE VOID }
+generator client {
+ provider = "prisma-client-js"
+}
+datasource db {
+ provider = "postgresql"
+ url = env("DATABASE_URL")
+ directUrl = env("DIRECT_URL")
+}
+enum OrganizationMode {
+ SAAS
+ PRIVATE
+}
+enum MemberStatus {
+ INVITED
+ ACTIVE
+ SUSPENDED
+}
+enum RecordStatus {
+ ACTIVE
+ ARCHIVED
+}
+enum LeadStatus {
+ NEW
+ CONTACTED
+ QUALIFIED
+ UNQUALIFIED
+ CONVERTED
+}
+enum DealStatus {
+ OPEN
+ WON
+ LOST
+}
+enum TaskStatus {
+ TODO
+ IN_PROGRESS
+ DONE
+ CANCELLED
+}
+enum TaskPriority {
+ LOW
+ MEDIUM
+ HIGH
+ URGENT
+}
+enum ActivityType {
+ NOTE
+ EMAIL
+ CALL
+ MEETING
+ SMS
+ WHATSAPP
+ SYSTEM
+}
+enum TicketStatus {
+ OPEN
+ IN_PROGRESS
+ WAITING
+ RESOLVED
+ CLOSED
+}
+enum TicketPriority {
+ LOW
+ NORMAL
+ HIGH
+ URGENT
+}
+enum WorkflowStatus {
+ DRAFT
+ ACTIVE
+ PAUSED
+ ARCHIVED
+}
+enum InvoiceStatus {
+ DRAFT
+ SENT
+ PARTIALLY_PAID
+ PAID
+ OVERDUE
+ VOID
+}
 model User {
  id String @id @default(uuid()) @db.Uuid
  authUserId String @unique @map("auth_user_id") @db.Uuid
