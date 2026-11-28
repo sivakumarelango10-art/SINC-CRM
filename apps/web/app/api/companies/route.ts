@@ -1,0 +1,49 @@
+import {NextRequest,NextResponse} from "next/server";
+import {hasPermission,type Role} from "@sinc/permissions";
+import {createCompanySchema} from "@sinc/validation";
+import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
+
+export async function GET(request:NextRequest){
+ try{
+  const context=await getWorkspaceContext();
+  if(!context)return NextResponse.json({error:"Authentication and workspace membership required"},{status:401});
+  const {supabase,organizationId,role}=context;
+  if(!hasPermission(role as Role,"companies.view"))return NextResponse.json({error:"Forbidden"},{status:403});
+  const params=request.nextUrl.searchParams;
+  const page=Math.max(1,Number(params.get("page")??1)||1);
+  const limit=Math.min(100,Math.max(1,Number(params.get("limit")??20)||20));
+  const search=(params.get("search")??"").trim().slice(0,100).replace(/[%_,]/g," ");
+  let query=supabase.from("companies").select("id,name,domain,industry,website,phone,email,description,status,created_at",{count:"exact"})
+   .eq("organization_id",organizationId).eq("status","ACTIVE").order("created_at",{ascending:false});
+  if(search)query=query.ilike("name",`%${search}%`);
+  const {data,error,count}=await query.range((page-1)*limit,page*limit-1);
+  if(error)throw error;
+  return NextResponse.json({data:data??[],page,limit,total:count??0});
+ }catch(error){
+  console.error("companies.list failed",error instanceof Error?error.message:"unknown error");
+  return NextResponse.json({error:"Unable to load companies"},{status:500});
+ }
+}
+
+export async function POST(request:NextRequest){
+ try{
+  const context=await getWorkspaceContext();
+  if(!context)return NextResponse.json({error:"Authentication and workspace membership required"},{status:401});
+  const {supabase,organizationId,role}=context;
+  if(!hasPermission(role as Role,"companies.manage"))return NextResponse.json({error:"Forbidden"},{status:403});
+  let body:unknown;
+  try{body=await request.json();}catch{return NextResponse.json({error:"Request body must be valid JSON"},{status:400});}
+  const parsed=createCompanySchema.safeParse(body);
+  if(!parsed.success)return NextResponse.json({error:"Invalid company details",issues:parsed.error.flatten()},{status:400});
+  const input=parsed.data;
+  const {data,error}=await supabase.from("companies").insert({
+   organization_id:organizationId,name:input.name,domain:input.domain||null,industry:input.industry||null,
+   website:input.website||null,phone:input.phone||null,email:input.email||null,description:input.description||null
+  }).select("id,name,domain,industry,website,phone,email,description,status,created_at").single();
+  if(error)throw error;
+  return NextResponse.json({data},{status:201});
+ }catch(error){
+  console.error("companies.create failed",error instanceof Error?error.message:"unknown error");
+  return NextResponse.json({error:"Unable to create company"},{status:500});
+ }
+}
