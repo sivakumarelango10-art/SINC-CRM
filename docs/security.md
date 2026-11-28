@@ -33,3 +33,7 @@ Tighten organization insert through transactional onboarding RPC; add relationsh
 The current unit tests cover permission and input-validation boundaries, but they are not a substitute for live Supabase integration tests. After provisioning the dedicated project, test every table/action against at least two organizations and all eight roles, including cross-tenant foreign-key attempts, direct PostgREST access, profile updates, and system-event spoofing. Run Supabase security advisors and verify backup/restore before production.
 
 - Active workspace selection is stored in an HttpOnly, SameSite=Lax cookie; every switch is checked against the authenticated user's active membership before the cookie is changed. Workspace context revalidates the selected membership on every request and falls back to the first active membership if the cookie is stale.
+
+- Migration 0010 aligns direct PostgREST lead/deal UPDATE policies with the application role matrix: only owner/admin/manager may edit existing lead or deal records. Sales and marketing retain their create permissions but cannot bypass the application layer by writing directly through Supabase.
+
+- Migration 0011 pins every `SECURITY DEFINER` helper to `pg_catalog, public, auth` and revokes direct execution of the auth-profile trigger function. This reduces search-path substitution risk for privileged database code.
