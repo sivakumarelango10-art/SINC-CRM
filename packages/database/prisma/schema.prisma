@@ -12,7 +12,6 @@ enum TicketStatus { OPEN IN_PROGRESS WAITING RESOLVED CLOSED }
 enum TicketPriority { LOW NORMAL HIGH URGENT }
 enum WorkflowStatus { DRAFT ACTIVE PAUSED ARCHIVED }
 enum InvoiceStatus { DRAFT SENT PARTIALLY_PAID PAID OVERDUE VOID }
-
 model User {
  id String @id @default(uuid()) @db.Uuid
  authUserId String @unique @map("auth_user_id") @db.Uuid
