@@ -14,7 +14,7 @@ Implemented and covered by GitHub CI:
 - Workspace-aware dashboard summary and live metric aggregation (migration 0008)
 
 Still required before production:
-- Provision a dedicated Supabase project and apply migrations 0001–0010
+- Provision a dedicated Supabase project and apply migrations 0001–0011
 - Run live RLS/tenant-isolation tests against the actual Supabase project
 - Connect and verify the Vercel project, environment variables and production build logs
 - Finish team invitations, billing, workflow execution, calendar, integrations and export/reporting workflows
@@ -30,7 +30,7 @@ Passing GitHub CI is necessary but does not prove that a live Supabase deploymen
 ## Local setup
 1. Copy `.env.example` to `.env.local`.
 2. Set `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` from your dedicated Supabase project.
-3. Apply SQL migrations in `packages/database/supabase/migrations` in numeric order (0001–0010).
+3. Apply SQL migrations in `packages/database/supabase/migrations` in numeric order (0001–0011).
 4. Run `pnpm install`.
 5. Run `pnpm dev`.
 
