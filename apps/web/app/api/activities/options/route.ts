@@ -1,6 +1,5 @@
 import {NextResponse} from "next/server";
 import {hasPermission,type Role} from "@sinc/permissions";
-import {hasPermission,type Role} from "@sinc/permissions";
 import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
 
 export async function GET(){
