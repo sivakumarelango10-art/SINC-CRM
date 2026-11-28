@@ -16,7 +16,7 @@ export async function GET(request:NextRequest){
   const search=rawSearch.replace(/[%_,]/g," ");
   let query=supabase.from("leads").select("id,name,email,phone,source,status,score,estimated_value,created_at",{count:"exact"})
    .eq("organization_id",organizationId).order("created_at",{ascending:false});
-  const status=params.get("status");
+  const status=request.nextUrl.searchParams.get("status");
   if(status&&["NEW","CONTACTED","QUALIFIED","UNQUALIFIED","CONVERTED"].includes(status))query=query.eq("status",status);
   if(search)query=query.ilike("name",`%${search}%`);
   const {data,error,count}=await query.range((page-1)*limit,page*limit-1);
