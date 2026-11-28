@@ -2,6 +2,7 @@ import {NextRequest,NextResponse} from "next/server";
 import {hasPermission,type Role} from "@sinc/permissions";
 import {createLeadSchema} from "@sinc/validation";
 import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
+import {parsePaginationParams} from "@/lib/http/pagination";
 
 export async function GET(request:NextRequest){
  try{
@@ -9,13 +10,13 @@ export async function GET(request:NextRequest){
   if(!context)return NextResponse.json({error:"Authentication and workspace membership required"},{status:401});
   const {supabase,organizationId,role}=context;
   if(!hasPermission(role as Role,"leads.view"))return NextResponse.json({error:"Forbidden"},{status:403});
-  const params=request.nextUrl.searchParams;
-  const page=Math.max(1,Number(params.get("page")??1)||1);
-  const limit=Math.min(100,Math.max(1,Number(params.get("limit")??20)||20));
-  const search=(params.get("search")??"").trim().slice(0,100).replace(/[%_,]/g," ");
+  const pagination=parsePaginationParams(request.nextUrl.searchParams);
+  if(!pagination.success)return NextResponse.json({error:"Invalid pagination parameters"},{status:400});
+  const {page,limit,search:rawSearch=""}=pagination.data;
+  const search=rawSearch.replace(/[%_,]/g," ");
   let query=supabase.from("leads").select("id,name,email,phone,source,status,score,estimated_value,created_at",{count:"exact"})
    .eq("organization_id",organizationId).order("created_at",{ascending:false});
-  const status=params.get("status");
+  const status=request.nextUrl.searchParams.get("status");
   if(status&&["NEW","CONTACTED","QUALIFIED","UNQUALIFIED","CONVERTED"].includes(status))query=query.eq("status",status);
   if(search)query=query.ilike("name",`%${search}%`);
   const {data,error,count}=await query.range((page-1)*limit,page*limit-1);
