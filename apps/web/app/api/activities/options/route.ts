@@ -1,5 +1,6 @@
 import {NextResponse} from "next/server";
 import {hasPermission,type Role} from "@sinc/permissions";
+import {hasPermission,type Role} from "@sinc/permissions";
 import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
 
 export async function GET(){
@@ -7,6 +8,7 @@ export async function GET(){
   const context=await getWorkspaceContext();
   if(!context)return NextResponse.json({error:"Authentication and workspace membership required"},{status:401});
   const {supabase,organizationId,role}=context;
+  if(!hasPermission(role as Role,"activities.create"))return NextResponse.json({error:"Forbidden"},{status:403});
   const canViewContacts=hasPermission(role as Role,"contacts.view");
   const canViewDeals=hasPermission(role as Role,"deals.view");
   const [contactsResult,dealsResult]=await Promise.all([
