@@ -35,7 +35,7 @@ export function CRMOverview() {
       <div className="brand"><div className="brand-mark"><Command size={19}/></div><span>SINC<span className="brand-light"> CRM</span></span></div>
       <button className="workspace"><div className="workspace-logo">S</div><span><b>SINC Studio</b><small>Demo workspace</small></span><ChevronDown size={15}/></button>
       <div className="nav-label">WORKSPACE</div>
-      <nav>{nav.map(({label,icon:Icon,active})=><a key={label} className={active?"nav-item active":"nav-item"} href={label==="Contacts"?"/app/contacts":label==="Companies"?"/app/companies":label==="Leads"?"/app/leads":label==="Overview"?"/app/dashboard":"#"}><Icon size={17}/><span>{label}</span>{label==="Tasks"&&<i className="nav-count">4</i>}</a>)}</nav>
+      <nav>{nav.map(({label,icon:Icon,active})=><a key={label} className={active?"nav-item active":"nav-item"} href={label==="Contacts"?"/app/contacts":label==="Companies"?"/app/companies":label==="Leads"?"/app/leads":label==="Deals"?"/app/deals":label==="Overview"?"/app/dashboard":"#"}><Icon size={17}/><span>{label}</span>{label==="Tasks"&&<i className="nav-count">4</i>}</a>)}</nav>
       <div className="nav-label section-gap">MANAGE</div>
       <nav><a className="nav-item" href="#"><Workflow size={17}/><span>Automation</span></a><a className="nav-item" href="#"><CreditCard size={17}/><span>Invoices</span></a><a className="nav-item" href="#"><LifeBuoy size={17}/><span>Support</span></a></nav>
       <div className="sidebar-bottom">
