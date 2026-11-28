@@ -28,6 +28,7 @@ describe("request validation",()=>{
  it("rejects a task without a title",()=>expect(createTaskSchema.safeParse({title:""}).success).toBe(false));
  it("rejects an activity without a subject",()=>expect(createActivitySchema.safeParse({type:"CALL",subject:""}).success).toBe(false));
  it("accepts a valid call activity",()=>expect(createActivitySchema.safeParse({type:"CALL",subject:"Discovery call"}).success).toBe(true));
+ it("prevents users from spoofing system activities",()=>expect(createActivitySchema.safeParse({type:"SYSTEM",subject:"Admin changed a role"}).success).toBe(false));
  it("accepts a valid task status transition",()=>expect(updateTaskStatusSchema.safeParse({id:"123e4567-e89b-42d3-a456-426614174000",status:"DONE"}).success).toBe(true));
  it("accepts a valid deal",()=>expect(createDealSchema.safeParse({title:"Opportunity",pipelineId:"123e4567-e89b-42d3-a456-426614174000",stageId:"123e4567-e89b-42d3-a456-426614174001",value:5000}).success).toBe(true));
  it("caps pagination at one hundred",()=>expect(paginationSchema.safeParse({page:1,limit:101}).success).toBe(false));
