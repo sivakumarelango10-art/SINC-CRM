@@ -1,11 +1,19 @@
 import {z} from "zod";
 export const uuidSchema=z.string().uuid();
 export const paginationSchema=z.object({page:z.coerce.number().int().min(1).default(1),limit:z.coerce.number().int().min(1).max(100).default(20),search:z.string().trim().max(120).optional()});
+const httpUrlSchema=z.string().trim().url().max(500).refine((value)=>{
+ try{
+  const protocol=new URL(value).protocol;
+  return protocol==="https:"||protocol==="http:";
+ }catch{
+  return false;
+ }
+},"Website must use http:// or https://");
 export const createCompanySchema=z.object({
  name:z.string().trim().min(1).max(180),
  domain:z.string().trim().max(180).optional(),
  industry:z.string().trim().max(100).optional(),
- website:z.string().trim().url().max(500).optional().or(z.literal("")),
+ website:httpUrlSchema.optional().or(z.literal("")),
  phone:z.string().trim().max(32).optional(),
  email:z.string().trim().email().max(254).optional().or(z.literal("")),
  description:z.string().trim().max(5000).optional()

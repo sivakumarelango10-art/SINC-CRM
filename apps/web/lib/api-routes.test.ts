@@ -561,3 +561,147 @@ describe("API routes authentication, authorization & tenant isolation", () => {
     }
   });
 });
+
+describe("Security regression tests: rate limiting & CSRF origin verification", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it("prevents authenticated rate-limit bypass via X-Forwarded-For rotation, rejects unverified edge headers, and resists eviction floods", async () => {
+    const { enforceRateLimit, resetRateLimitStore } = await import("./http/rate-limit");
+    resetRateLimitStore();
+
+    const policy = { key: "test.write", limit: 3, windowMs: 60_000 };
+    for (let i = 0; i < 3; i++) {
+      const req = new NextRequest("http://localhost:3000/api/contacts", {
+        method: "POST",
+        headers: { "x-forwarded-for": `198.51.100.${i + 1}` },
+      });
+      expect(await enforceRateLimit(policy, { request: req, subject: USER_ID })).toBeNull();
+    }
+
+    const bypassedAttempt = new NextRequest("http://localhost:3000/api/contacts", {
+      method: "POST",
+      headers: { "x-forwarded-for": "203.0.113.99" },
+    });
+    const blocked = await enforceRateLimit(policy, { request: bypassedAttempt, subject: USER_ID });
+    expect(blocked?.status).toBe(429);
+
+    // Outside Vercel/Cloudflare, spoofed x-vercel-forwarded-for or cf-connecting-ip cannot override x-real-ip
+    const unauthPolicy = { key: "test.unauth", limit: 2, windowMs: 60_000 };
+    for (let i = 0; i < 2; i++) {
+      const req = new NextRequest("http://localhost:3000/api/workspaces/active", {
+        method: "POST",
+        headers: {
+          "x-vercel-forwarded-for": `198.51.100.${i + 1}`,
+          "cf-connecting-ip": `198.51.100.${i + 50}`,
+          "x-forwarded-for": `10.0.0.${i + 1}, 192.0.2.10`,
+          "x-real-ip": "192.0.2.10",
+        },
+      });
+      expect(await enforceRateLimit(unauthPolicy, { request: req })).toBeNull();
+    }
+    const spoofedThird = new NextRequest("http://localhost:3000/api/workspaces/active", {
+      method: "POST",
+      headers: {
+        "x-vercel-forwarded-for": "198.51.100.250",
+        "cf-connecting-ip": "198.51.100.251",
+        "x-forwarded-for": "10.0.0.250, 192.0.2.10",
+        "x-real-ip": "192.0.2.10",
+      },
+    });
+    expect((await enforceRateLimit(unauthPolicy, { request: spoofedThird }))?.status).toBe(429);
+
+    // Flood 5,100 spoofed unauthenticated IPs: must neither evict blocked user bucket nor evict blocked IP bucket
+    for (let i = 0; i < 5100; i++) {
+      const floodReq = new NextRequest("http://localhost:3000/api/auth/logout", {
+        method: "POST",
+        headers: { "x-real-ip": `192.0.${Math.floor(i / 250)}.${(i % 250) + 1}` },
+      });
+      await enforceRateLimit({ key: "test.flood", limit: 5, windowMs: 60_000 }, { request: floodReq });
+    }
+    expect((await enforceRateLimit(policy, { request: bypassedAttempt, subject: USER_ID }))?.status).toBe(429);
+    expect((await enforceRateLimit(unauthPolicy, { request: spoofedThird }))?.status).toBe(429);
+    resetRateLimitStore();
+  });
+
+  it("blocks cross-origin, same-site subdomain, forged forwarded-host, null origin, and cross-origin referer mutations", async () => {
+    const contacts = await import("../app/api/contacts/route");
+    const workspacesActive = await import("../app/api/workspaces/active/route");
+    const logout = await import("../app/api/auth/logout/route");
+
+    mockGetWorkspaceContext.mockResolvedValue({
+      supabase: { from: vi.fn(() => createQueryChain({ data: null, error: null })) },
+      user: { id: AUTH_USER_ID },
+      profile: { id: USER_ID, full_name: "Owner", email: "o@acme.test" },
+      organizationId: ORG_A,
+      role: "owner",
+    });
+
+    const crossOriginContact = await contacts.POST(
+      new NextRequest("https://app.sinc.test/api/contacts", {
+        method: "POST",
+        headers: { origin: "https://sub.sinc.test", host: "app.sinc.test" },
+        body: JSON.stringify({ firstName: "Asha" }),
+      })
+    );
+    expect(crossOriginContact.status).toBe(403);
+
+    // Manipulated X-Forwarded-Host / X-Forwarded-Proto cannot self-authorize evil.example outside trusted proxy
+    const forgedForwardedHost = await contacts.POST(
+      new NextRequest("https://app.sinc.test/api/contacts", {
+        method: "POST",
+        headers: {
+          origin: "https://evil.example",
+          host: "app.sinc.test",
+          "x-forwarded-host": "evil.example",
+          "x-forwarded-proto": "https",
+        },
+        body: JSON.stringify({ firstName: "Asha" }),
+      })
+    );
+    expect(forgedForwardedHost.status).toBe(403);
+
+    // Null Origin and same-site Sec-Fetch-Site must be blocked
+    const nullOrigin = await workspacesActive.POST(
+      new NextRequest("https://app.sinc.test/api/workspaces/active", {
+        method: "POST",
+        headers: { origin: "null", host: "app.sinc.test" },
+        body: JSON.stringify({ organizationId: ORG_A }),
+      })
+    );
+    expect(nullOrigin.status).toBe(403);
+
+    const sameSiteSubdomain = await workspacesActive.POST(
+      new NextRequest("https://app.sinc.test/api/workspaces/active", {
+        method: "POST",
+        headers: { "sec-fetch-site": "same-site", host: "app.sinc.test" },
+        body: JSON.stringify({ organizationId: ORG_A }),
+      })
+    );
+    expect(sameSiteSubdomain.status).toBe(403);
+
+    // Missing Origin + cross-origin Referer must be blocked
+    const crossOriginReferer = await logout.POST(
+      new NextRequest("https://app.sinc.test/api/auth/logout", {
+        method: "POST",
+        headers: { referer: "https://evil.example/csrf.html", host: "app.sinc.test" },
+      })
+    );
+    expect(crossOriginReferer.status).toBe(403);
+
+    // Legitimate same-origin request with Origin + Sec-Fetch-Site: same-origin succeeds
+    const validSameOrigin = await contacts.POST(
+      new NextRequest("https://app.sinc.test/api/contacts", {
+        method: "POST",
+        headers: {
+          origin: "https://app.sinc.test",
+          "sec-fetch-site": "same-origin",
+          host: "app.sinc.test",
+        },
+        body: JSON.stringify({ firstName: "Asha" }),
+      })
+    );
+    expect(validSameOrigin.status).toBe(201);
+  });
+});

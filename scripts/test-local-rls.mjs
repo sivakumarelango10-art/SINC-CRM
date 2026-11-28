@@ -507,6 +507,25 @@ async function main() {
       });
       assert.equal(badDealAct.error?.code, "23514");
 
+      // Support role lacks deals.view: direct PostgREST activity insert with same-org OR nonexistent deal_id must fail cleanly with 42501 (no oracle)
+      const supportOwnDeal = await usersA.support.client.from("activities").insert({
+        organization_id: orgAId,
+        actor_id: usersA.support.profileId,
+        type: "NOTE",
+        subject: "Support direct deal probe",
+        deal_id: dealA.id,
+      });
+      assert.equal(supportOwnDeal.error?.code, "42501");
+
+      const supportUnknownDeal = await usersA.support.client.from("activities").insert({
+        organization_id: orgAId,
+        actor_id: usersA.support.profileId,
+        type: "NOTE",
+        subject: "Support random uuid probe",
+        deal_id: "00000000-0000-4000-8000-000000000999",
+      });
+      assert.equal(supportUnknownDeal.error?.code, "42501");
+
       // Authenticated user cannot create SYSTEM activity (0009)
       const sysAct = await usersA.owner.client.from("activities").insert({
         organization_id: orgAId,
@@ -580,6 +599,24 @@ async function main() {
         .update({ actor_id: ownerB.profileId })
         .eq("id", existingAct.data.id);
       assert.equal(svcUpdSpoof.error?.code, "23514", `Expected 23514 on non-member actor update, got ${svcUpdSpoof.error?.message}`);
+
+      // Migration 0014: authenticated JWT context updating type to 'SYSTEM' must fail (42501); service_role succeeds
+      await prisma.$transaction(async (tx) => {
+        await tx.$executeRawUnsafe(`SELECT set_config('request.jwt.claims', $1, true)`, JSON.stringify({
+          role: "authenticated",
+          sub: usersA.owner.authId,
+        }));
+        let updErr = "";
+        try {
+          await tx.$executeRawUnsafe(
+            `UPDATE public.activities SET type = 'SYSTEM' WHERE id = $1::uuid`,
+            existingAct.data.id
+          );
+        } catch (e) {
+          updErr = String(e.message);
+        }
+        assert.match(updErr, /42501|System activities can only be written by trusted server processes/);
+      });
     });
 
     // 7. Anonymous & SECURITY DEFINER function execution privileges
@@ -606,13 +643,17 @@ async function main() {
                has_function_privilege('authenticated', p.oid, 'EXECUTE') AS auth_exec
         FROM pg_proc p
         JOIN pg_namespace n ON n.oid = p.pronamespace
-        WHERE n.nspname = 'public' AND p.prosecdef = true
+        WHERE n.nspname = 'public' AND (p.prosecdef = true OR p.proname = 'prevent_authenticated_system_activity')
       `);
-      assert.equal(definerRows.length, 12, "Expected 12 SECURITY DEFINER functions");
+      assert.equal(definerRows.length, 13, "Expected 12 SECURITY DEFINER functions plus prevent_authenticated_system_activity");
       for (const fn of definerRows) {
         assert.equal(fn.anon_exec, false, `${fn.proname} must revoke anon`);
         assert.equal(fn.fn_config, "search_path=pg_catalog, public, auth", `${fn.proname} search_path mismatch`);
-        if (fn.proname.startsWith("assert_") || fn.proname === "handle_auth_user_created") {
+        if (
+          fn.proname.startsWith("assert_") ||
+          fn.proname === "handle_auth_user_created" ||
+          fn.proname === "prevent_authenticated_system_activity"
+        ) {
           assert.equal(fn.auth_exec, false, `${fn.proname} trigger function must revoke authenticated`);
         }
       }

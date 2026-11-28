@@ -6,14 +6,18 @@ import { mapDatabaseConstraintResponse, parseJsonBody, requireApiWorkspace } fro
 import { getSafeErrorMessage } from "@/lib/http/errors";
 
 const ACTIVITY_TYPES = ["NOTE", "EMAIL", "CALL", "MEETING", "SMS", "WHATSAPP", "SYSTEM"] as const;
-const ACTIVITY_SELECT =
-  "id,type,subject,body,occurred_at,contact_id,deal_id,contact:contacts(first_name,last_name),deal:deals(title)";
+const ACTIVITY_SELECT_BASE =
+  "id,type,subject,body,occurred_at,contact_id,deal_id,contact:contacts(first_name,last_name)";
+const ACTIVITY_SELECT_WITH_DEAL = `${ACTIVITY_SELECT_BASE},deal:deals(title)`;
 
 export async function GET(request: NextRequest) {
   try {
     const auth = await requireApiWorkspace("activities.view", { request, key: "activities.list", mode: "read" });
     if (!auth.ok) return auth.response;
-    const { supabase, organizationId } = auth.context;
+    const { supabase, organizationId, role } = auth.context;
+    const selectFields = hasPermission(role as Role, "deals.view")
+      ? ACTIVITY_SELECT_WITH_DEAL
+      : ACTIVITY_SELECT_BASE;
 
     const pagination = parsePaginationParams(request.nextUrl.searchParams);
     if (!pagination.success) {
@@ -24,7 +28,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("activities")
-      .select(ACTIVITY_SELECT, { count: "exact" })
+      .select(selectFields, { count: "exact" })
       .eq("organization_id", organizationId)
       .order("occurred_at", { ascending: false });
 
@@ -64,6 +68,10 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Deal access is not permitted" }, { status: 403 });
     }
 
+    const selectFields = hasPermission(role as Role, "deals.view")
+      ? ACTIVITY_SELECT_WITH_DEAL
+      : ACTIVITY_SELECT_BASE;
+
     const { data, error } = await supabase
       .from("activities")
       .insert({
@@ -76,7 +84,7 @@ export async function POST(request: NextRequest) {
         deal_id: input.dealId ?? null,
         occurred_at: input.occurredAt?.toISOString() ?? new Date().toISOString(),
       })
-      .select(ACTIVITY_SELECT)
+      .select(selectFields)
       .single();
     if (error) {
       const mapped = mapDatabaseConstraintResponse(

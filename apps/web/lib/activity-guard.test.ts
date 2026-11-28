@@ -439,4 +439,42 @@ describe("POST /api/activities enforcement against actor spoofing and cross-org 
     );
     expect(crossOrgRes.status).toBe(400);
   });
+
+  it("enforces migration 0014 deal permission check before existence check and omits deal join for support on GET /api/activities", async () => {
+    const migration0014 = readFileSync(
+      resolve(migrationsDir, "0014_harden_activity_deal_permission_and_trigger_privs.sql"),
+      "utf8"
+    );
+    const dealRoleIdx = migration0014.indexOf("Deal access is not permitted for this role");
+    const dealExistsIdx = migration0014.indexOf("Activity deal must belong to this workspace");
+    expect(dealRoleIdx).toBeGreaterThan(-1);
+    expect(dealExistsIdx).toBeGreaterThan(dealRoleIdx);
+    expect(migration0014).toContain("before insert or update of type on public.activities");
+    expect(migration0014).toContain(
+      "revoke all on function public.prevent_authenticated_system_activity() from public, anon, authenticated;"
+    );
+
+    const { GET } = await import("../app/api/activities/route");
+    let capturedSelect = "";
+    const listChain: Record<string, unknown> = {};
+    listChain.select = vi.fn((cols: string) => {
+      capturedSelect = cols;
+      return listChain;
+    });
+    listChain.eq = vi.fn(() => listChain);
+    listChain.order = vi.fn(() => listChain);
+    listChain.range = vi.fn(async () => ({ data: [], error: null, count: 0 }));
+
+    mockGetWorkspaceContext.mockResolvedValue({
+      supabase: { from: vi.fn(() => listChain) },
+      user: { id: AUTH_A },
+      profile: { id: USER_A, full_name: "Support User", email: "s@org.test" },
+      organizationId: ORG_A,
+      role: "support",
+    });
+
+    const res = await GET(new NextRequest("http://localhost:3000/api/activities"));
+    expect(res.status).toBe(200);
+    expect(capturedSelect).not.toContain("deal:deals");
+  });
 });

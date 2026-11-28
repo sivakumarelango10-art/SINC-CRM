@@ -27,7 +27,12 @@ describe("request validation",()=>{
  it("rejects a contact without a first name",()=>expect(createContactSchema.safeParse({firstName:""}).success).toBe(false));
  it("accepts a valid contact",()=>expect(createContactSchema.safeParse({firstName:"Asha",email:"asha@example.com"}).success).toBe(true));
  it("rejects a company without a name",()=>expect(createCompanySchema.safeParse({name:""}).success).toBe(false));
- it("accepts a company with a valid website",()=>expect(createCompanySchema.safeParse({name:"Northstar",website:"https://northstar.example"}).success).toBe(true));
+ it("accepts a company with a valid http/https website and rejects unsafe URI schemes",()=>{
+  expect(createCompanySchema.safeParse({name:"Northstar",website:"https://northstar.example"}).success).toBe(true);
+  expect(createCompanySchema.safeParse({name:"Northstar",website:"http://northstar.example"}).success).toBe(true);
+  expect(createCompanySchema.safeParse({name:"Northstar",website:"javascript:alert(1)"}).success).toBe(false);
+  expect(createCompanySchema.safeParse({name:"Northstar",website:"data:text/html,<script>alert(1)</script>"}).success).toBe(false);
+ });
  it("rejects an invalid lead email",()=>expect(createLeadSchema.safeParse({name:"Prospect",email:"not-an-email"}).success).toBe(false));
  it("accepts a valid lead",()=>expect(createLeadSchema.safeParse({name:"Prospect",email:"lead@example.com",estimatedValue:1000}).success).toBe(true));
  it("rejects a deal without a pipeline stage",()=>expect(createDealSchema.safeParse({title:"Opportunity",value:5000}).success).toBe(false));
