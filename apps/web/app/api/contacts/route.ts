@@ -1,11 +1,13 @@
 import {NextRequest,NextResponse} from "next/server";
 import {hasPermission,type Role} from "@sinc/permissions";
 import {createContactSchema} from "@sinc/validation";
-import {requireWorkspace} from "@/lib/auth/require-workspace";
+import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
 
 export async function GET(request:NextRequest){
  try{
-  const {supabase,organizationId,role}=await requireWorkspace();
+  const context=await getWorkspaceContext();
+  if(!context)return NextResponse.json({error:"Authentication and workspace membership required"},{status:401});
+  const {supabase,organizationId,role}=context;
   if(!hasPermission(role as Role,"contacts.view"))return NextResponse.json({error:"Forbidden"},{status:403});
   const params=request.nextUrl.searchParams;
   const page=Math.max(1,Number(params.get("page")??1)||1);
@@ -20,9 +22,12 @@ export async function GET(request:NextRequest){
 }
 export async function POST(request:NextRequest){
  try{
-  const {supabase,organizationId,role,user}=await requireWorkspace();
+  const context=await getWorkspaceContext();
+  if(!context)return NextResponse.json({error:"Authentication and workspace membership required"},{status:401});
+  const {supabase,organizationId,role,user}=context;
   if(!hasPermission(role as Role,"contacts.create"))return NextResponse.json({error:"Forbidden"},{status:403});
-  const parsed=createContactSchema.safeParse(await request.json());
+  let body:unknown;try{body=await request.json();}catch{return NextResponse.json({error:"Request body must be valid JSON"},{status:400});}
+  const parsed=createContactSchema.safeParse(body);
   if(!parsed.success)return NextResponse.json({error:"Invalid contact details",issues:parsed.error.flatten()},{status:400});
   const input=parsed.data;
   if(input.companyId){
