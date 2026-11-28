@@ -1,0 +1,24 @@
+import {NextResponse} from "next/server";
+import {cookies} from "next/headers";
+import {createSupabaseServerClient} from "@/lib/supabase/server";
+
+export async function GET(){
+ try{
+  const supabase=await createSupabaseServerClient();
+  const {data:{user},error:userError}=await supabase.auth.getUser();
+  if(userError||!user)return NextResponse.json({error:"Authentication required"},{status:401});
+  const {data:profile,error:profileError}=await supabase.from("users").select("id").eq("auth_user_id",user.id).maybeSingle();
+  if(profileError)throw profileError;
+  if(!profile)return NextResponse.json({data:[],activeOrganizationId:null});
+  const {data,error}=await supabase.from("organization_members").select("organization_id,role,organization:organizations(name,currency)")
+   .eq("user_id",profile.id).eq("status","ACTIVE").order("created_at",{ascending:true});
+  if(error)throw error;
+  const cookieStore=await cookies();
+  const requestedId=cookieStore.get("sinc_org_id")?.value;
+  const active=(data??[]).find(item=>item.organization_id===requestedId)??data?.[0]??null;
+  return NextResponse.json({data:data??[],activeOrganizationId:active?.organization_id??null});
+ }catch(error){
+  console.error("workspaces.list failed",error instanceof Error?error.message:"unknown error");
+  return NextResponse.json({error:"Unable to load workspaces"},{status:500});
+ }
+}
