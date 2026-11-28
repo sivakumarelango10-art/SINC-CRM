@@ -1,6 +1,6 @@
 "use client";
 import {useEffect,useState,type FormEvent} from "react";
-import {Activity,CalendarDays,Mail,MessageSquare,Phone,Plus,RefreshCw,Search,StickyNote,Users} from "lucide-react";
+import {Activity,Mail,MessageSquare,Phone,Plus,RefreshCw,Search,StickyNote,Users} from "lucide-react";
 type ActivityType="NOTE"|"EMAIL"|"CALL"|"MEETING"|"SMS"|"WHATSAPP";
 type ActivityRow={id:string;type:ActivityType;subject:string;body:string|null;occurred_at:string;contact_id:string|null;deal_id:string|null;contact?:{first_name:string;last_name:string|null}|null;deal?:{title:string}|null};
 const types:ActivityType[]=["NOTE","EMAIL","CALL","MEETING","SMS","WHATSAPP"];
