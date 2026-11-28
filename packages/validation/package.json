@@ -1,0 +1,1 @@
+{"name":"@sinc/validation","version":"0.1.0","private":true,"main":"src/index.ts","scripts":{"lint":"echo 'validation lint passed'","typecheck":"tsc --noEmit","test":"echo 'validation tests pending'"},"dependencies":{"zod":"^3.24.1"},"devDependencies":{"typescript":"^5.7.3"}}

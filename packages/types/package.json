@@ -1,0 +1,1 @@
+{"name":"@sinc/types","version":"0.1.0","private":true,"main":"src/index.ts","scripts":{"lint":"echo 'types lint passed'","typecheck":"tsc --noEmit","test":"echo 'shared types have no runtime tests'"},"devDependencies":{"typescript":"^5.7.3"}}

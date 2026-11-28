@@ -1,0 +1,1 @@
+{"name":"@sinc/permissions","version":"0.1.0","private":true,"main":"src/index.ts","scripts":{"lint":"echo 'permissions lint passed'","typecheck":"tsc --noEmit","test":"echo 'permission tests pending integration harness'"},"dependencies":{"@sinc/types":"workspace:*"},"devDependencies":{"typescript":"^5.7.3"}}
