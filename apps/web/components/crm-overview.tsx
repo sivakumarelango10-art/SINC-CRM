@@ -1,12 +1,12 @@
 "use client";
 
-import { ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, Command, Contact, LayoutDashboard, ListTodo, MoreHorizontal, Plus, Search, Sparkles, Target, Users, Building2, BriefcaseBusiness, TrendingUp } from "lucide-react";
+import { Activity, ArrowDownRight, ArrowUpRight, Bell, CalendarDays, ChevronDown, Command, Contact, LayoutDashboard, ListTodo, MoreHorizontal, Plus, Search, Sparkles, Target, Users, Building2, BriefcaseBusiness, TrendingUp } from "lucide-react";
 
 const nav = [
   { label: "Overview", icon: LayoutDashboard, active: true },
   { label: "Contacts", icon: Contact }, { label: "Companies", icon: Building2 },
   { label: "Leads", icon: Target }, { label: "Deals", icon: BriefcaseBusiness },
-  { label: "Tasks", icon: ListTodo }
+  { label: "Tasks", icon: ListTodo }, { label: "Activities", icon: Activity }
 ];
 const metrics = [
   { label: "Total contacts", value: "2,840", change: "+12.8%", up: true, note: "vs. last month", icon: Users, tone: "violet" },
@@ -34,7 +34,7 @@ export function CRMOverview() {
       <div className="brand"><div className="brand-mark"><Command size={19}/></div><span>SINC<span className="brand-light"> CRM</span></span></div>
       <button className="workspace" disabled title="Workspace switching is coming soon"><div className="workspace-logo">S</div><span><b>SINC Studio</b><small>Demo workspace</small></span><ChevronDown size={15}/></button>
       <div className="nav-label">WORKSPACE</div>
-      <nav>{nav.map(({label,icon:Icon,active})=><a key={label} className={active?"nav-item active":"nav-item"} href={label==="Contacts"?"/app/contacts":label==="Companies"?"/app/companies":label==="Leads"?"/app/leads":label==="Deals"?"/app/deals":label==="Tasks"?"/app/tasks":label==="Overview"?"/app/dashboard":"#"}><Icon size={17}/><span>{label}</span></a>)}</nav>
+      <nav>{nav.map(({label,icon:Icon,active})=><a key={label} className={active?"nav-item active":"nav-item"} href={label==="Contacts"?"/app/contacts":label==="Companies"?"/app/companies":label==="Leads"?"/app/leads":label==="Deals"?"/app/deals":label==="Tasks"?"/app/tasks":label==="Activities"?"/app/activities":label==="Overview"?"/app/dashboard":"#"}><Icon size={17}/><span>{label}</span></a>)}</nav>
       <div className="sidebar-bottom">
         <div className="upgrade"><div className="upgrade-icon"><Sparkles size={16}/></div><b>Unlock more with Pro</b><p>Get advanced insights and unlimited workflows.</p><button disabled title="Plan management is coming soon">Explore plans <ArrowUpRight size={13}/></button></div>
         <div className="profile"><Avatar initials="EL" tone="blue"/><span><b>Elango S</b><small>Workspace owner</small></span><MoreHorizontal size={18}/></div>
