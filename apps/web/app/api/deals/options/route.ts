@@ -9,7 +9,7 @@ export async function GET(){
   const {supabase,organizationId,role}=context;
   if(!hasPermission(role as Role,"deals.view"))return NextResponse.json({error:"Forbidden"},{status:403});
   const {data,error}=await supabase.from("pipelines").select("id,name,is_default,stages:pipeline_stages(id,name,position,probability,color)")
-   .eq("organization_id",organizationId).order("is_default",{ascending:false}).order("name");
+   .eq("organization_id",organizationId).order("is_default",{ascending:false}).order("name").order("position",{referencedTable:"pipeline_stages",ascending:true});
   if(error)throw error;
   return NextResponse.json({data:data??[]});
  }catch(error){
