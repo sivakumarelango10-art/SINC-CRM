@@ -1,22 +1,20 @@
 import { NextRequest, NextResponse } from "next/server";
 import { hasPermission, type Role } from "@sinc/permissions";
 import { createActivitySchema } from "@sinc/validation";
-import { getWorkspaceContext } from "@/lib/auth/get-workspace-context";
 import { computeTotalPages, parsePaginationParams, sanitizeSearchTerm } from "@/lib/http/pagination";
+import { mapDatabaseConstraintResponse, parseJsonBody, requireApiWorkspace } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
 
-const activityTypes = ["NOTE", "EMAIL", "CALL", "MEETING", "SMS", "WHATSAPP", "SYSTEM"] as const;
+const ACTIVITY_TYPES = ["NOTE", "EMAIL", "CALL", "MEETING", "SMS", "WHATSAPP", "SYSTEM"] as const;
+const ACTIVITY_SELECT =
+  "id,type,subject,body,occurred_at,contact_id,deal_id,contact:contacts(first_name,last_name),deal:deals(title)";
 
 export async function GET(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role } = context;
-    if (!hasPermission(role as Role, "activities.view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireApiWorkspace("activities.view", { request, key: "activities.list", mode: "read" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId } = auth.context;
+
     const pagination = parsePaginationParams(request.nextUrl.searchParams);
     if (!pagination.success) {
       return NextResponse.json({ error: "Invalid pagination parameters" }, { status: 400 });
@@ -26,16 +24,13 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("activities")
-      .select(
-        "id,type,subject,body,occurred_at,contact_id,deal_id,contact:contacts(first_name,last_name),deal:deals(title)",
-        { count: "exact" }
-      )
+      .select(ACTIVITY_SELECT, { count: "exact" })
       .eq("organization_id", organizationId)
       .order("occurred_at", { ascending: false });
 
     const type = request.nextUrl.searchParams.get("type");
     if (type) {
-      if (!activityTypes.includes(type as (typeof activityTypes)[number])) {
+      if (!ACTIVITY_TYPES.includes(type as (typeof ACTIVITY_TYPES)[number])) {
         return NextResponse.json({ error: "Invalid activity type" }, { status: 400 });
       }
       query = query.eq("type", type);
@@ -54,25 +49,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role, profile } = context;
-    if (!hasPermission(role as Role, "activities.create")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
-    }
-    const parsed = createActivitySchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid activity details", issues: parsed.error.flatten() }, { status: 400 });
-    }
-    const input = parsed.data;
+    const auth = await requireApiWorkspace("activities.create", { request, key: "activities.create", mode: "write" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId, role, profile } = auth.context;
+
+    const parsedBody = await parseJsonBody(request, createActivitySchema, "Invalid activity details");
+    if (!parsedBody.ok) return parsedBody.response;
+    const input = parsedBody.data;
+
     if (input.contactId && !hasPermission(role as Role, "contacts.view")) {
       return NextResponse.json({ error: "Contact access is not permitted" }, { status: 403 });
     }
@@ -92,17 +76,14 @@ export async function POST(request: NextRequest) {
         deal_id: input.dealId ?? null,
         occurred_at: input.occurredAt?.toISOString() ?? new Date().toISOString(),
       })
-      .select(
-        "id,type,subject,body,occurred_at,contact_id,deal_id,contact:contacts(first_name,last_name),deal:deals(title)"
-      )
+      .select(ACTIVITY_SELECT)
       .single();
     if (error) {
-      if (error.code === "23514" || error.code === "23503") {
-        return NextResponse.json(
-          { error: "The linked contact or deal is not available in this workspace" },
-          { status: 400 }
-        );
-      }
+      const mapped = mapDatabaseConstraintResponse(
+        error,
+        "The linked contact or deal is not available in this workspace"
+      );
+      if (mapped) return mapped;
       throw error;
     }
     return NextResponse.json({ data }, { status: 201 });

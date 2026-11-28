@@ -2,6 +2,9 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, RefreshCw, Search, Target } from "lucide-react";
 import { PaginationBar } from "@/components/pagination-bar";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
+import { formatCurrency } from "@/lib/utils/format";
 
 type Lead = {
   id: string;
@@ -17,17 +20,7 @@ type Lead = {
 
 const statuses = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED", "CONVERTED"] as const;
 
-function formatEstimate(value: number | string, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: currency || "INR",
-      maximumFractionDigits: 0,
-    }).format(Number(value));
-  } catch {
-    return `${currency || "INR"} ${Number(value).toLocaleString("en-IN")}`;
-  }
-}
+const formatEstimate = formatCurrency;
 
 export function LeadsClient({ canCreate, currency = "INR" }: { canCreate: boolean; currency?: string }) {
   const [rows, setRows] = useState<Lead[]>([]);
@@ -53,11 +46,11 @@ export function LeadsClient({ canCreate, currency = "INR" }: { canCreate: boolea
     const run = async () => {
       setError("");
       try {
-        const query = new URLSearchParams({ page: String(page), limit: "20", search });
-        if (status) query.set("status", status);
-        const response = await fetch(`/api/leads?${query}`, { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load leads");
+        const json = await apiClient.get<{ data?: Lead[]; total?: number; totalPages?: number }>(
+          API_ROUTES.leads.list,
+          { page, limit: 20, search, status: status || undefined },
+          "Unable to load leads"
+        );
         if (active) {
           setRows(json.data ?? []);
           setTotal(json.total ?? 0);
@@ -80,19 +73,17 @@ export function LeadsClient({ canCreate, currency = "INR" }: { canCreate: boolea
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/leads", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await apiClient.post(
+        API_ROUTES.leads.create,
+        {
           name,
           email,
           phone,
           source,
           estimatedValue: estimatedValue ? Number(estimatedValue) : undefined,
-        }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to create lead");
+        },
+        "Unable to create lead"
+      );
       setShowForm(false);
       setName("");
       setEmail("");

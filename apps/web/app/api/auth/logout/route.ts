@@ -1,12 +1,20 @@
 import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
-import { getSupabasePublicConfig } from "@/lib/supabase/config";
+import { tryGetSupabasePublicConfig } from "@/lib/supabase/config";
+import { isProductionRuntime } from "@/lib/env/server";
 import { getSafeErrorMessage } from "@/lib/http/errors";
+import { enforceRateLimit, RATE_LIMIT_POLICIES } from "@/lib/http/rate-limit";
 
 export async function POST() {
   try {
-    const { url, key } = getSupabasePublicConfig();
+    const rateLimited = await enforceRateLimit({
+      key: "auth.logout",
+      ...RATE_LIMIT_POLICIES.authAction,
+    });
+    if (rateLimited) return rateLimited;
+
+    const { url, key } = tryGetSupabasePublicConfig();
     if (url && key) {
       const supabase = await createSupabaseServerClient();
       await supabase.auth.signOut();
@@ -14,7 +22,7 @@ export async function POST() {
     const cookieStore = await cookies();
     cookieStore.set("sinc_org_id", "", {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isProductionRuntime(),
       sameSite: "lax",
       path: "/",
       maxAge: 0,

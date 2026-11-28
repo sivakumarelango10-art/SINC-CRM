@@ -1,22 +1,18 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasPermission, type Role } from "@sinc/permissions";
 import { createLeadSchema } from "@sinc/validation";
-import { getWorkspaceContext } from "@/lib/auth/get-workspace-context";
 import { computeTotalPages, parsePaginationParams, sanitizeSearchTerm } from "@/lib/http/pagination";
+import { mapDatabaseConstraintResponse, parseJsonBody, requireApiWorkspace } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
 
-const leadStatuses = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED", "CONVERTED"] as const;
+const LEAD_STATUSES = ["NEW", "CONTACTED", "QUALIFIED", "UNQUALIFIED", "CONVERTED"] as const;
+const LEAD_SELECT = "id,name,email,phone,source,status,score,estimated_value,created_at";
 
 export async function GET(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role } = context;
-    if (!hasPermission(role as Role, "leads.view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireApiWorkspace("leads.view", { request, key: "leads.list", mode: "read" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId } = auth.context;
+
     const pagination = parsePaginationParams(request.nextUrl.searchParams);
     if (!pagination.success) {
       return NextResponse.json({ error: "Invalid pagination parameters" }, { status: 400 });
@@ -26,13 +22,13 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("leads")
-      .select("id,name,email,phone,source,status,score,estimated_value,created_at", { count: "exact" })
+      .select(LEAD_SELECT, { count: "exact" })
       .eq("organization_id", organizationId)
       .order("created_at", { ascending: false });
 
     const status = request.nextUrl.searchParams.get("status");
     if (status) {
-      if (!leadStatuses.includes(status as (typeof leadStatuses)[number])) {
+      if (!LEAD_STATUSES.includes(status as (typeof LEAD_STATUSES)[number])) {
         return NextResponse.json({ error: "Invalid lead status" }, { status: 400 });
       }
       query = query.eq("status", status);
@@ -51,25 +47,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role, profile } = context;
-    if (!hasPermission(role as Role, "leads.create")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
-    }
-    const parsed = createLeadSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid lead details", issues: parsed.error.flatten() }, { status: 400 });
-    }
-    const input = parsed.data;
+    const auth = await requireApiWorkspace("leads.create", { request, key: "leads.create", mode: "write" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId, profile } = auth.context;
+
+    const parsedBody = await parseJsonBody(request, createLeadSchema, "Invalid lead details");
+    if (!parsedBody.ok) return parsedBody.response;
+    const input = parsedBody.data;
+
     const { data, error } = await supabase
       .from("leads")
       .insert({
@@ -81,9 +66,13 @@ export async function POST(request: NextRequest) {
         estimated_value: input.estimatedValue ?? null,
         owner_id: profile.id,
       })
-      .select("id,name,email,phone,source,status,score,estimated_value,created_at")
+      .select(LEAD_SELECT)
       .single();
-    if (error) throw error;
+    if (error) {
+      const mapped = mapDatabaseConstraintResponse(error);
+      if (mapped) return mapped;
+      throw error;
+    }
     return NextResponse.json({ data }, { status: 201 });
   } catch (error) {
     console.error("leads.create failed", getSafeErrorMessage(error));

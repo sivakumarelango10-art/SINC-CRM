@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { ListTodo, Plus, RefreshCw, Search } from "lucide-react";
 import { PaginationBar } from "@/components/pagination-bar";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 type Task = {
   id: string;
@@ -41,11 +43,11 @@ export function TasksClient({ canManage }: { canManage: boolean }) {
     const run = async () => {
       setError("");
       try {
-        const query = new URLSearchParams({ page: String(page), limit: "20", search });
-        if (status) query.set("status", status);
-        const response = await fetch(`/api/tasks?${query}`, { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load tasks");
+        const json = await apiClient.get<{ data?: Task[]; total?: number; totalPages?: number }>(
+          API_ROUTES.tasks.list,
+          { page, limit: 20, search, status: status || undefined },
+          "Unable to load tasks"
+        );
         if (active) {
           setRows(json.data ?? []);
           setTotal(json.total ?? 0);
@@ -68,13 +70,11 @@ export function TasksClient({ canManage }: { canManage: boolean }) {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/tasks", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ title, description, priority, dueAt: dueAt || undefined }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to create task");
+      await apiClient.post(
+        API_ROUTES.tasks.create,
+        { title, description, priority, dueAt: dueAt || undefined },
+        "Unable to create task"
+      );
       setShowForm(false);
       setTitle("");
       setDescription("");
@@ -94,13 +94,11 @@ export function TasksClient({ canManage }: { canManage: boolean }) {
   async function updateStatus(id: string, nextStatus: Task["status"]) {
     setError("");
     try {
-      const response = await fetch("/api/tasks", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ id, status: nextStatus }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to update task");
+      const json = await apiClient.patch<{ data: Task }>(
+        API_ROUTES.tasks.update,
+        { id, status: nextStatus },
+        "Unable to update task"
+      );
       setRows((current) =>
         current.flatMap((task) =>
           task.id !== id ? [task] : status && status !== nextStatus ? [] : [json.data]

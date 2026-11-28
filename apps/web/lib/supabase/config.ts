@@ -1,8 +1,16 @@
+import { getWebServerEnv, tryGetWebServerEnv } from "@/lib/env/server";
+
+/**
+ * Resolves validated Supabase configuration for server contexts only.
+ * Throws cleanly if required environment variables are missing or invalid.
+ */
 export function getSupabasePublicConfig() {
-  const url = process.env.NEXT_PUBLIC_SUPABASE_URL || process.env.SUPABASE_URL;
-  const key =
-    process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
-    process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY ||
-    process.env.SUPABASE_PUBLISHABLE_KEY;
-  return { url, key };
+  const env = getWebServerEnv();
+  return { url: env.supabaseUrl, key: env.supabaseKey };
+}
+
+export function tryGetSupabasePublicConfig() {
+  const env = tryGetWebServerEnv();
+  if (!env) return { url: undefined, key: undefined };
+  return { url: env.supabaseUrl, key: env.supabaseKey };
 }

@@ -1,20 +1,14 @@
 import { NextResponse } from "next/server";
 import { hasPermission, type Role } from "@sinc/permissions";
-import { getWorkspaceContext } from "@/lib/auth/get-workspace-context";
+import { requireApiWorkspace } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
 
 export async function GET() {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role } = context;
-    const typedRole = role as Role;
-    if (!hasPermission(typedRole, "deals.view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    const canViewCompanies = hasPermission(typedRole, "companies.view");
+    const auth = await requireApiWorkspace("deals.view", { key: "deals.options", mode: "read" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId, role } = auth.context;
+    const canViewCompanies = hasPermission(role as Role, "companies.view");
 
     const [pipelinesResult, companiesResult] = await Promise.all([
       supabase

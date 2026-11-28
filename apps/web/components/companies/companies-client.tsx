@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Building2, Plus, RefreshCw, Search } from "lucide-react";
 import { PaginationBar } from "@/components/pagination-bar";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 type Company = {
   id: string;
@@ -39,10 +41,11 @@ export function CompaniesClient({ canCreate }: { canCreate: boolean }) {
     const run = async () => {
       setError("");
       try {
-        const query = new URLSearchParams({ page: String(page), limit: "20", search });
-        const response = await fetch(`/api/companies?${query}`, { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load companies");
+        const json = await apiClient.get<{ data?: Company[]; total?: number; totalPages?: number }>(
+          API_ROUTES.companies.list,
+          { page, limit: 20, search },
+          "Unable to load companies"
+        );
         if (active) {
           setRows(json.data ?? []);
           setTotal(json.total ?? 0);
@@ -65,13 +68,11 @@ export function CompaniesClient({ canCreate }: { canCreate: boolean }) {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/companies", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ name, domain, industry, website, email, phone }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to create company");
+      await apiClient.post(
+        API_ROUTES.companies.create,
+        { name, domain, industry, website, email, phone },
+        "Unable to create company"
+      );
       setShowForm(false);
       setName("");
       setDomain("");

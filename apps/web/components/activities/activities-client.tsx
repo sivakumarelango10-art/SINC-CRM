@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Activity, Mail, MessageSquare, Phone, Plus, RefreshCw, Search, StickyNote, Users } from "lucide-react";
 import { PaginationBar } from "@/components/pagination-bar";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 type ActivityType = "NOTE" | "EMAIL" | "CALL" | "MEETING" | "SMS" | "WHATSAPP" | "SYSTEM";
 type ContactOption = { id: string; first_name: string; last_name: string | null; email: string | null };
@@ -59,9 +61,11 @@ export function ActivitiesClient({ canCreate }: { canCreate: boolean }) {
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch("/api/activities/options", { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load contact and deal options");
+        const json = await apiClient.get<{ contacts?: ContactOption[]; deals?: DealOption[] }>(
+          API_ROUTES.activities.options,
+          undefined,
+          "Unable to load contact and deal options"
+        );
         if (active) {
           setContacts(json.contacts ?? []);
           setDeals(json.deals ?? []);
@@ -83,11 +87,11 @@ export function ActivitiesClient({ canCreate }: { canCreate: boolean }) {
     const run = async () => {
       setError("");
       try {
-        const query = new URLSearchParams({ page: String(page), limit: "20", search });
-        if (type) query.set("type", type);
-        const response = await fetch(`/api/activities?${query}`, { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load activities");
+        const json = await apiClient.get<{ data?: ActivityRow[]; total?: number; totalPages?: number }>(
+          API_ROUTES.activities.list,
+          { page, limit: 20, search, type: type || undefined },
+          "Unable to load activities"
+        );
         if (active) {
           setRows(json.data ?? []);
           setTotal(json.total ?? 0);
@@ -110,20 +114,18 @@ export function ActivitiesClient({ canCreate }: { canCreate: boolean }) {
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/activities", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await apiClient.post(
+        API_ROUTES.activities.create,
+        {
           type: activityType,
           subject,
           body,
           occurredAt: occurredAt || undefined,
           contactId: contactId || undefined,
           dealId: dealId || undefined,
-        }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to log activity");
+        },
+        "Unable to log activity"
+      );
       setShowForm(false);
       setActivityType("NOTE");
       setSubject("");

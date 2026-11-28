@@ -11,6 +11,7 @@
   },
   "dependencies": {
     "@sinc/database": "workspace:*",
+    "@sinc/validation": "workspace:*",
     "@prisma/client": "^6.2.1"
   },
   "devDependencies": {

@@ -1,6 +1,8 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { Building2, ChevronDown, Check } from "lucide-react";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 type Workspace = {
   organization_id: string;
@@ -20,9 +22,11 @@ export function WorkspaceSwitcher({ currentName }: { currentName: string }) {
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch("/api/workspaces", { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load workspaces");
+        const json = await apiClient.get<{ data?: Workspace[]; activeOrganizationId?: string }>(
+          API_ROUTES.workspaces.list,
+          undefined,
+          "Unable to load workspaces"
+        );
         if (active) {
           setItems(json.data ?? []);
           setActiveId(json.activeOrganizationId ?? "");
@@ -63,13 +67,11 @@ export function WorkspaceSwitcher({ currentName }: { currentName: string }) {
     setBusy(true);
     setError("");
     try {
-      const response = await fetch("/api/workspaces/active", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId: id }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to switch workspace");
+      await apiClient.post(
+        API_ROUTES.workspaces.active,
+        { organizationId: id },
+        "Unable to switch workspace"
+      );
       setActiveId(id);
       setOpen(false);
       // Full navigation clears all client-side state/cache from the previous tenant.

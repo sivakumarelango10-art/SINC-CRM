@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { CrmShell, getInitials } from "@/components/crm-shell";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
+import { formatCurrency } from "@/lib/utils/format";
 import {
   ArrowUpRight,
   BriefcaseBusiness,
@@ -53,18 +56,7 @@ function amount(value: unknown) {
   return Number.isFinite(n) ? n : 0;
 }
 
-function formatMoney(value: unknown, currency: string) {
-  const n = amount(value);
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: currency || "INR",
-      maximumFractionDigits: 0,
-    }).format(n);
-  } catch {
-    return `${currency || "INR"} ${n.toLocaleString("en-IN")}`;
-  }
-}
+const formatMoney = formatCurrency;
 
 export function CRMOverview({
   initialWorkspaceName = "Workspace",
@@ -85,10 +77,12 @@ export function CRMOverview({
     let active = true;
     const load = async () => {
       try {
-        const response = await fetch("/api/dashboard/summary", { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Dashboard data is unavailable");
-        if (active) setSummary(json.data as DashboardSummary);
+        const json = await apiClient.get<{ data: DashboardSummary }>(
+          API_ROUTES.dashboard.summary,
+          undefined,
+          "Dashboard data is unavailable"
+        );
+        if (active) setSummary(json.data);
       } catch (e) {
         if (active) setError(e instanceof Error ? e.message : "Dashboard data is unavailable");
       } finally {

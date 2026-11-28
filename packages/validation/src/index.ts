@@ -17,3 +17,5 @@ export const createTaskSchema=z.object({title:z.string().trim().min(1).max(180),
 export const updateTaskStatusSchema=z.object({id:uuidSchema,status:z.enum(["TODO","IN_PROGRESS","DONE","CANCELLED"])});
 
 export const createActivitySchema=z.object({type:z.enum(["NOTE","EMAIL","CALL","MEETING","SMS","WHATSAPP"]),subject:z.string().trim().min(1).max(180),body:z.string().trim().max(5000).optional(),contactId:uuidSchema.optional(),dealId:uuidSchema.optional(),occurredAt:z.coerce.date().optional()});
+
+export * from "./env";

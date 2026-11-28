@@ -2,6 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -32,7 +34,7 @@ export function ResetPasswordForm() {
       const { error: updateError } = await supabase.auth.updateUser({ password });
       if (updateError) throw updateError;
       setSuccess("Password updated. Redirecting to sign in…");
-      await fetch("/api/auth/logout", { method: "POST" });
+      await apiClient.post(API_ROUTES.auth.logout);
       setTimeout(() => router.replace("/login"), 900);
     } catch (e) {
       setError(e instanceof Error ? e.message : "Unable to update password.");

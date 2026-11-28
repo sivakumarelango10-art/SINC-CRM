@@ -1,20 +1,17 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasPermission, type Role } from "@sinc/permissions";
 import { createCompanySchema } from "@sinc/validation";
-import { getWorkspaceContext } from "@/lib/auth/get-workspace-context";
 import { computeTotalPages, parsePaginationParams, sanitizeSearchTerm } from "@/lib/http/pagination";
+import { mapDatabaseConstraintResponse, parseJsonBody, requireApiWorkspace } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
+
+const COMPANY_SELECT = "id,name,domain,industry,website,phone,email,description,status,created_at";
 
 export async function GET(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role } = context;
-    if (!hasPermission(role as Role, "companies.view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireApiWorkspace("companies.view", { request, key: "companies.list", mode: "read" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId } = auth.context;
+
     const pagination = parsePaginationParams(request.nextUrl.searchParams);
     if (!pagination.success) {
       return NextResponse.json({ error: "Invalid pagination parameters" }, { status: 400 });
@@ -24,7 +21,7 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("companies")
-      .select("id,name,domain,industry,website,phone,email,description,status,created_at", { count: "exact" })
+      .select(COMPANY_SELECT, { count: "exact" })
       .eq("organization_id", organizationId)
       .eq("status", "ACTIVE")
       .order("created_at", { ascending: false });
@@ -42,25 +39,14 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role } = context;
-    if (!hasPermission(role as Role, "companies.manage")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
-    }
-    const parsed = createCompanySchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid company details", issues: parsed.error.flatten() }, { status: 400 });
-    }
-    const input = parsed.data;
+    const auth = await requireApiWorkspace("companies.manage", { request, key: "companies.create", mode: "write" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId } = auth.context;
+
+    const parsedBody = await parseJsonBody(request, createCompanySchema, "Invalid company details");
+    if (!parsedBody.ok) return parsedBody.response;
+    const input = parsedBody.data;
+
     const { data, error } = await supabase
       .from("companies")
       .insert({
@@ -73,9 +59,13 @@ export async function POST(request: NextRequest) {
         email: input.email || null,
         description: input.description || null,
       })
-      .select("id,name,domain,industry,website,phone,email,description,status,created_at")
+      .select(COMPANY_SELECT)
       .single();
-    if (error) throw error;
+    if (error) {
+      const mapped = mapDatabaseConstraintResponse(error);
+      if (mapped) return mapped;
+      throw error;
+    }
     return NextResponse.json({ data }, { status: 201 });
   } catch (error) {
     console.error("companies.create failed", getSafeErrorMessage(error));

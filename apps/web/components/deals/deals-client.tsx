@@ -2,6 +2,9 @@
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { BriefcaseBusiness, Plus, RefreshCw, Search } from "lucide-react";
 import { PaginationBar } from "@/components/pagination-bar";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
+import { formatCurrency } from "@/lib/utils/format";
 
 type Stage = { id: string; name: string; position: number; probability: number; color: string };
 type Pipeline = { id: string; name: string; is_default: boolean; stages: Stage[] };
@@ -19,17 +22,7 @@ type Deal = {
   company: { name: string } | null;
 };
 
-function formatDealValue(value: number | string, currency: string) {
-  try {
-    return new Intl.NumberFormat("en-IN", {
-      style: "currency",
-      currency: currency || "INR",
-      maximumFractionDigits: 0,
-    }).format(Number(value));
-  } catch {
-    return `${currency || "INR"} ${Number(value).toLocaleString("en-IN")}`;
-  }
-}
+const formatDealValue = formatCurrency;
 
 export function DealsClient({ canCreate, currency = "INR" }: { canCreate: boolean; currency?: string }) {
   const [rows, setRows] = useState<Deal[]>([]);
@@ -63,13 +56,15 @@ export function DealsClient({ canCreate, currency = "INR" }: { canCreate: boolea
     let active = true;
     const loadOptions = async () => {
       try {
-        const response = await fetch("/api/deals/options", { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load pipelines");
+        const json = await apiClient.get<{ data?: Pipeline[]; companies?: CompanyOption[] }>(
+          API_ROUTES.deals.options,
+          undefined,
+          "Unable to load pipelines"
+        );
         if (active) {
-          const nextPipelines = (json.data ?? []) as Pipeline[];
+          const nextPipelines = json.data ?? [];
           setPipelines(nextPipelines);
-          setCompanies((json.companies ?? []) as CompanyOption[]);
+          setCompanies(json.companies ?? []);
           if (nextPipelines[0]) {
             setPipelineId((prev) => prev || nextPipelines[0].id);
             setStageId((prev) => prev || (nextPipelines[0].stages?.[0]?.id ?? ""));
@@ -90,15 +85,11 @@ export function DealsClient({ canCreate, currency = "INR" }: { canCreate: boolea
     const run = async () => {
       setError("");
       try {
-        const query = new URLSearchParams({
-          page: String(page),
-          limit: "20",
-          search,
-          status,
-        });
-        const dealsResponse = await fetch(`/api/deals?${query}`, { cache: "no-store" });
-        const dealsJson = await dealsResponse.json();
-        if (!dealsResponse.ok) throw new Error(dealsJson.error ?? "Unable to load deals");
+        const dealsJson = await apiClient.get<{ data?: Deal[]; total?: number; totalPages?: number }>(
+          API_ROUTES.deals.list,
+          { page, limit: 20, search, status },
+          "Unable to load deals"
+        );
         if (active) {
           setRows(dealsJson.data ?? []);
           setTotal(dealsJson.total ?? 0);
@@ -121,20 +112,18 @@ export function DealsClient({ canCreate, currency = "INR" }: { canCreate: boolea
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/deals", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await apiClient.post(
+        API_ROUTES.deals.create,
+        {
           title,
           pipelineId,
           stageId,
           value: Number(value),
           companyId: companyId || undefined,
           expectedClose: expectedClose || undefined,
-        }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to create deal");
+        },
+        "Unable to create deal"
+      );
       setShowForm(false);
       setTitle("");
       setValue("");

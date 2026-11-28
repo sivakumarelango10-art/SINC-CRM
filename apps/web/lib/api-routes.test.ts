@@ -495,4 +495,69 @@ describe("API routes authentication, authorization & tenant isolation", () => {
     expect(queriedTables).not.toContain("deals");
     expect(queriedTables).not.toContain("leads");
   });
+
+  it("maps duplicate record constraint (23505) to 409, malformed JSON to 400, and masks internal DB errors as 500", async () => {
+    const companies = await import("../app/api/companies/route");
+    const contacts = await import("../app/api/contacts/route");
+
+    mockGetWorkspaceContext.mockResolvedValue({
+      supabase: {
+        from: vi.fn((table: string) => {
+          if (table === "companies") {
+            return createQueryChain({
+              data: null,
+              error: { code: "23505", message: "duplicate key value violates unique constraint" },
+            });
+          }
+          return createQueryChain({
+            data: null,
+            error: { code: "XX000", message: "postgres internal password=secret stack" },
+          });
+        }),
+      },
+      user: { id: AUTH_USER_ID },
+      profile: { id: USER_ID, full_name: "Owner", email: "o@acme.test" },
+      organizationId: ORG_A,
+      role: "owner",
+    });
+
+    // Duplicate record -> 409 Conflict
+    const dupRes = await companies.POST(
+      new NextRequest("http://localhost:3000/api/companies", {
+        method: "POST",
+        body: JSON.stringify({ name: "Duplicate Corp" }),
+      })
+    );
+    expect(dupRes.status).toBe(409);
+
+    // Malformed JSON -> 400 Bad Request
+    const badJsonRes = await contacts.POST(
+      new NextRequest("http://localhost:3000/api/contacts", {
+        method: "POST",
+        body: "{bad-json",
+      })
+    );
+    expect(badJsonRes.status).toBe(400);
+
+    // Invalid payload -> 400 Bad Request with Zod issues
+    const invalidPayloadRes = await contacts.POST(
+      new NextRequest("http://localhost:3000/api/contacts", {
+        method: "POST",
+        body: JSON.stringify({ firstName: "", email: "not-an-email" }),
+      })
+    );
+    expect(invalidPayloadRes.status).toBe(400);
+
+    // Internal database failure -> 500 with sanitized generic message
+    const consoleSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      const dbErrRes = await contacts.GET(new NextRequest("http://localhost:3000/api/contacts"));
+      expect(dbErrRes.status).toBe(500);
+      const errBody = await dbErrRes.json();
+      expect(errBody.error).toBe("Unable to load contacts");
+      expect(JSON.stringify(errBody)).not.toContain("postgres internal");
+    } finally {
+      consoleSpy.mockRestore();
+    }
+  });
 });

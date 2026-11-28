@@ -2,9 +2,16 @@ import { NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSafeErrorMessage } from "@/lib/http/errors";
+import { enforceRateLimit, RATE_LIMIT_POLICIES } from "@/lib/http/rate-limit";
 
 export async function GET() {
   try {
+    const rateLimited = await enforceRateLimit({
+      key: "workspaces.list",
+      ...RATE_LIMIT_POLICIES.read,
+    });
+    if (rateLimited) return rateLimited;
+
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },
