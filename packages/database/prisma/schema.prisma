@@ -79,7 +79,7 @@ enum InvoiceStatus {
  OVERDUE
  VOID
 }
-model User {
+ model User {
  id String @id @default(uuid()) @db.Uuid
  authUserId String @unique @map("auth_user_id") @db.Uuid
  email String @unique
@@ -89,11 +89,16 @@ model User {
  createdAt DateTime @default(now()) @map("created_at")
  updatedAt DateTime @updatedAt @map("updated_at")
  memberships OrganizationMember[]
+ ownedContacts Contact[] @relation("ContactOwner")
  assignedTasks Task[] @relation("TaskAssignee")
  createdTasks Task[] @relation("TaskCreator")
  ownedLeads Lead[] @relation("LeadOwner")
  ownedDeals Deal[] @relation("DealOwner")
  activities Activity[]
+ authoredNotes Note[] @relation("NoteAuthor")
+ assignedTickets Ticket[] @relation("TicketAssignee")
+ auditLogs AuditLog[] @relation("AuditActor")
+ notifications Notification[]
  @@map("users")
 }
 model Organization {
@@ -190,8 +195,9 @@ model Contact {
  customData Json @default("{}") @map("custom_data")
  createdAt DateTime @default(now()) @map("created_at")
  updatedAt DateTime @updatedAt @map("updated_at")
- organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
  company Company? @relation(fields:[companyId],references:[id],onDelete:SetNull)
+ owner User? @relation("ContactOwner",fields:[ownerId],references:[id],onDelete:SetNull)
  leads Lead[]
  activities Activity[]
  notes Note[]
@@ -324,8 +330,9 @@ model Note {
  authorId String @map("author_id") @db.Uuid
  content String
  createdAt DateTime @default(now()) @map("created_at")
- organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
  contact Contact @relation(fields:[contactId],references:[id],onDelete:Cascade)
+ author User @relation("NoteAuthor",fields:[authorId],references:[id])
  @@index([organizationId,contactId,createdAt])
  @@map("notes")
 }
@@ -393,7 +400,8 @@ model Ticket {
  assignedToId String? @map("assigned_to_id") @db.Uuid
  createdAt DateTime @default(now()) @map("created_at")
  updatedAt DateTime @updatedAt @map("updated_at")
- organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+ assignee User? @relation("TicketAssignee",fields:[assignedToId],references:[id],onDelete:SetNull)
  @@unique([organizationId,number])
  @@index([organizationId,status,priority])
  @@map("tickets")
@@ -456,7 +464,8 @@ model AuditLog {
  metadata Json @default("{}")
  ipAddress String? @map("ip_address")
  createdAt DateTime @default(now()) @map("created_at")
- organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+ actor User? @relation("AuditActor",fields:[actorId],references:[id],onDelete:SetNull)
  @@index([organizationId,createdAt])
  @@index([organizationId,entityType,entityId])
  @@map("audit_logs")
@@ -470,7 +479,8 @@ model Notification {
  readAt DateTime? @map("read_at")
  data Json @default("{}")
  createdAt DateTime @default(now()) @map("created_at")
- organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+  organization Organization @relation(fields:[organizationId],references:[id],onDelete:Cascade)
+ user User @relation(fields:[userId],references:[id],onDelete:Cascade)
  @@index([organizationId,userId,readAt,createdAt])
  @@map("notifications")
 }
