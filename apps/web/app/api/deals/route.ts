@@ -46,7 +46,7 @@ export async function POST(request:NextRequest){
    value:input.value,company_id:input.companyId??null,lead_id:input.leadId??null,
    expected_close:input.expectedClose?.toISOString()??null,owner_id:profile.id
   }).select("id,title,value,currency,status,expected_close,created_at").single();
-  if(error)throw error;
+  if(error){if(error.code==="23514"||error.code==="23503")return NextResponse.json({error:"The selected pipeline, stage, company, or lead is not available in this workspace"},{status:400});throw error;}
   return NextResponse.json({data},{status:201});
  }catch(error){
   console.error("deals.create failed",error instanceof Error?error.message:"unknown error");
