@@ -15,6 +15,9 @@ describe("role permissions",()=>{
  it("does not allow viewers to create activities",()=>expect(hasPermission("viewer","activities.create")).toBe(false));
  it("does not allow viewers to manage tasks",()=>expect(hasPermission("viewer","tasks.manage")).toBe(false));
  it("does not allow marketing to manage deals",()=>expect(hasPermission("marketing","deals.manage")).toBe(false));
+ it("does not expose deals to support activity link options",()=>expect(hasPermission("support","deals.view")).toBe(false));
+ it("allows finance to link deals to activities",()=>expect(hasPermission("finance","deals.view")).toBe(true));
+ it("allows support to link contacts to activities",()=>expect(hasPermission("support","contacts.view")).toBe(true));
  it("keeps owner permissions explicit",()=>expect(getRolePermissions("owner")).toContain("settings.manage"));
 });
 describe("request validation",()=>{
