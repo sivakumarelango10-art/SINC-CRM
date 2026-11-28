@@ -4,7 +4,7 @@ import { z } from "zod";
 import { uuidSchema } from "@sinc/validation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { isProductionRuntime } from "@/lib/env/server";
-import { parseJsonBody } from "@/lib/http/api-handler";
+import { parseJsonBody, verifySameOriginMutation } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
 import { enforceRateLimit, RATE_LIMIT_POLICIES } from "@/lib/http/rate-limit";
 
@@ -14,11 +14,8 @@ const activateWorkspaceSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const rateLimited = await enforceRateLimit(
-      { key: "workspaces.active", ...RATE_LIMIT_POLICIES.workspaceSwitch },
-      { request }
-    );
-    if (rateLimited) return rateLimited;
+    const csrfError = verifySameOriginMutation(request);
+    if (csrfError) return csrfError;
 
     const parsedBody = await parseJsonBody(request, activateWorkspaceSchema, "Invalid workspace identifier");
     if (!parsedBody.ok) return parsedBody.response;
@@ -30,8 +27,19 @@ export async function POST(request: NextRequest) {
       error: userError,
     } = await supabase.auth.getUser();
     if (userError || !user) {
+      const rateLimited = await enforceRateLimit(
+        { key: "workspaces.active:unauth", ...RATE_LIMIT_POLICIES.workspaceSwitch },
+        { request }
+      );
+      if (rateLimited) return rateLimited;
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
+
+    const rateLimited = await enforceRateLimit(
+      { key: "workspaces.active", ...RATE_LIMIT_POLICIES.workspaceSwitch },
+      { request, subject: user.id }
+    );
+    if (rateLimited) return rateLimited;
 
     const { data: profile, error: profileError } = await supabase
       .from("users")

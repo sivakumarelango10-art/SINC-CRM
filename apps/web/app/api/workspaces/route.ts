@@ -1,25 +1,30 @@
-import { NextResponse } from "next/server";
+import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
 import { getSafeErrorMessage } from "@/lib/http/errors";
 import { enforceRateLimit, RATE_LIMIT_POLICIES } from "@/lib/http/rate-limit";
 
-export async function GET() {
+export async function GET(request?: NextRequest) {
   try {
-    const rateLimited = await enforceRateLimit({
-      key: "workspaces.list",
-      ...RATE_LIMIT_POLICIES.read,
-    });
-    if (rateLimited) return rateLimited;
-
     const supabase = await createSupabaseServerClient();
     const {
       data: { user },
       error: userError,
     } = await supabase.auth.getUser();
     if (userError || !user) {
+      const rateLimited = await enforceRateLimit(
+        { key: "workspaces.list:unauth", ...RATE_LIMIT_POLICIES.read },
+        { request }
+      );
+      if (rateLimited) return rateLimited;
       return NextResponse.json({ error: "Authentication required" }, { status: 401 });
     }
+
+    const rateLimited = await enforceRateLimit(
+      { key: "workspaces.list", ...RATE_LIMIT_POLICIES.read },
+      { request, subject: user.id }
+    );
+    if (rateLimited) return rateLimited;
     const { data: profile, error: profileError } = await supabase
       .from("users")
       .select("id")
