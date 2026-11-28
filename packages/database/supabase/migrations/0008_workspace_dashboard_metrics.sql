@@ -4,7 +4,7 @@ returns jsonb
 language plpgsql
 stable
 security invoker
-set search_path = public
+set search_path = pg_catalog, public
 as $$
 begin
   if not public.is_org_member(p_organization_id) then
