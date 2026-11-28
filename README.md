@@ -32,7 +32,7 @@ Passing GitHub CI is necessary but does not prove that a live Supabase deploymen
 ## Local setup
 1. Copy `.env.example` to `apps/web/.env.local` (and `packages/database/.env` for Prisma schema validation/CLI).
 2. Set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL`, and `DIRECT_URL`.
-3. Apply SQL migrations in `packages/database/supabase/migrations` in numeric order (`0001`–`0013`).
+3. Apply SQL migrations in `supabase/migrations` in numeric order (`0001`–`0013`).
 4. Run `pnpm install --frozen-lockfile`.
 5. Run `pnpm dev`.
 

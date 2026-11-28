@@ -7,7 +7,6 @@ type CookieToSet = { name: string; value: string; options: CookieOptions };
 export async function proxy(request: NextRequest) {
   let supabaseResponse = NextResponse.next({ request });
   const { url, key } = getSupabasePublicConfig();
-  if (!url || !key) return supabaseResponse;
   const supabase = createServerClient(url, key, {
     cookies: {
       getAll: () => request.cookies.getAll(),

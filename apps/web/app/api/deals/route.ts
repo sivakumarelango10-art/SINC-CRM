@@ -1,22 +1,19 @@
 import { NextRequest, NextResponse } from "next/server";
-import { hasPermission, type Role } from "@sinc/permissions";
 import { createDealSchema } from "@sinc/validation";
-import { getWorkspaceContext } from "@/lib/auth/get-workspace-context";
 import { computeTotalPages, parsePaginationParams, sanitizeSearchTerm } from "@/lib/http/pagination";
+import { mapDatabaseConstraintResponse, parseJsonBody, requireApiWorkspace } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
 
-const dealStatuses = ["OPEN", "WON", "LOST"] as const;
+const DEAL_STATUSES = ["OPEN", "WON", "LOST"] as const;
+const DEAL_SELECT =
+  "id,title,value,currency,status,expected_close,created_at,pipeline:pipelines(name),stage:pipeline_stages(name,probability,color),company:companies(name)";
 
 export async function GET(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role } = context;
-    if (!hasPermission(role as Role, "deals.view")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
+    const auth = await requireApiWorkspace("deals.view", { request, key: "deals.list", mode: "read" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId } = auth.context;
+
     const pagination = parsePaginationParams(request.nextUrl.searchParams);
     if (!pagination.success) {
       return NextResponse.json({ error: "Invalid pagination parameters" }, { status: 400 });
@@ -26,16 +23,13 @@ export async function GET(request: NextRequest) {
 
     let query = supabase
       .from("deals")
-      .select(
-        "id,title,value,currency,status,expected_close,created_at,pipeline:pipelines(name),stage:pipeline_stages(name,probability,color),company:companies(name)",
-        { count: "exact" }
-      )
+      .select(DEAL_SELECT, { count: "exact" })
       .eq("organization_id", organizationId)
       .order("created_at", { ascending: false });
 
     const status = request.nextUrl.searchParams.get("status");
     if (status) {
-      if (!dealStatuses.includes(status as (typeof dealStatuses)[number])) {
+      if (!DEAL_STATUSES.includes(status as (typeof DEAL_STATUSES)[number])) {
         return NextResponse.json({ error: "Invalid deal status" }, { status: 400 });
       }
       query = query.eq("status", status);
@@ -54,24 +48,13 @@ export async function GET(request: NextRequest) {
 
 export async function POST(request: NextRequest) {
   try {
-    const context = await getWorkspaceContext();
-    if (!context) {
-      return NextResponse.json({ error: "Authentication and workspace membership required" }, { status: 401 });
-    }
-    const { supabase, organizationId, role, profile } = context;
-    if (!hasPermission(role as Role, "deals.create")) {
-      return NextResponse.json({ error: "Forbidden" }, { status: 403 });
-    }
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
-    }
-    const parsed = createDealSchema.safeParse(body);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid deal details", issues: parsed.error.flatten() }, { status: 400 });
-    }
+    const auth = await requireApiWorkspace("deals.create", { request, key: "deals.create", mode: "write" });
+    if (!auth.ok) return auth.response;
+    const { supabase, organizationId, profile } = auth.context;
+
+    const parsedBody = await parseJsonBody(request, createDealSchema, "Invalid deal details");
+    if (!parsedBody.ok) return parsedBody.response;
+    const input = parsedBody.data;
 
     const { data: organization, error: orgError } = await supabase
       .from("organizations")
@@ -82,7 +65,6 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: "Workspace not found" }, { status: 404 });
     }
 
-    const input = parsed.data;
     const { data, error } = await supabase
       .from("deals")
       .insert({
@@ -97,17 +79,14 @@ export async function POST(request: NextRequest) {
         expected_close: input.expectedClose?.toISOString() ?? null,
         owner_id: profile.id,
       })
-      .select(
-        "id,title,value,currency,status,expected_close,created_at,pipeline:pipelines(name),stage:pipeline_stages(name,probability,color),company:companies(name)"
-      )
+      .select(DEAL_SELECT)
       .single();
     if (error) {
-      if (error.code === "23514" || error.code === "23503") {
-        return NextResponse.json(
-          { error: "The selected pipeline, stage, company, or lead is not available in this workspace" },
-          { status: 400 }
-        );
-      }
+      const mapped = mapDatabaseConstraintResponse(
+        error,
+        "The selected pipeline, stage, company, or lead is not available in this workspace"
+      );
+      if (mapped) return mapped;
       throw error;
     }
     return NextResponse.json({ data }, { status: 201 });

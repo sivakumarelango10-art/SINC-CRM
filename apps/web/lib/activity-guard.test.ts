@@ -9,7 +9,7 @@ vi.mock("@/lib/auth/get-workspace-context", () => ({
   getWorkspaceContext: mockGetWorkspaceContext,
 }));
 
-const migrationsDir = resolve(process.cwd(), "../../packages/database/supabase/migrations");
+const migrationsDir = resolve(process.cwd(), "../../supabase/migrations");
 const migration0013 = readFileSync(
   resolve(migrationsDir, "0013_rls_alignment_activity_guard_and_indexes.sql"),
   "utf8"

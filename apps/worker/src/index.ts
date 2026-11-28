@@ -1,8 +1,8 @@
 import { PrismaClient } from "@prisma/client";
+import { loadWorkerConfig } from "./config";
 
+const config = loadWorkerConfig();
 const prisma = new PrismaClient();
-const rawPollMs = Number(process.env.WORKER_POLL_MS ?? 5000);
-const pollMs = Number.isFinite(rawPollMs) && rawPollMs >= 1000 ? rawPollMs : 5000;
 let polling = false;
 
 async function poll(): Promise<void> {
@@ -21,8 +21,8 @@ async function poll(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.info("SINC CRM worker started.");
-  const timer = setInterval(() => void poll(), pollMs);
+  console.info(`SINC CRM worker started (poll interval: ${config.pollMs}ms).`);
+  const timer = setInterval(() => void poll(), config.pollMs);
   await poll();
   const shutdown = async () => {
     clearInterval(timer);

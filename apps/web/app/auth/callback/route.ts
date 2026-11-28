@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
-import { getSupabasePublicConfig } from "@/lib/supabase/config";
+import { tryGetSupabasePublicConfig } from "@/lib/supabase/config";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
@@ -33,7 +33,7 @@ export async function GET(request: NextRequest) {
     return NextResponse.redirect(new URL("/login?error=auth_callback", request.url));
   }
 
-  const { url, key } = getSupabasePublicConfig();
+  const { url, key } = tryGetSupabasePublicConfig();
   if (!url || !key) {
     return NextResponse.redirect(new URL("/login?error=auth_config", request.url));
   }

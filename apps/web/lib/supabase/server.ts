@@ -4,14 +4,9 @@ import { getSupabasePublicConfig } from "@/lib/supabase/config";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
-/** Creates a per-request Supabase client. Never use a service-role key in this client. */
+/** Creates a per-request Supabase client. Never use a secret or service-role key in this client. */
 export async function createSupabaseServerClient() {
   const { url, key } = getSupabasePublicConfig();
-  if (!url || !key) {
-    throw new Error(
-      "Supabase is not configured. Set NEXT_PUBLIC_SUPABASE_URL and NEXT_PUBLIC_SUPABASE_ANON_KEY (or NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY)."
-    );
-  }
   const cookieStore = await cookies();
   return createServerClient(url, key, {
     cookies: {

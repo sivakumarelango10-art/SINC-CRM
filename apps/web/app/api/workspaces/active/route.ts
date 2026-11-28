@@ -1,21 +1,28 @@
 import { NextRequest, NextResponse } from "next/server";
 import { cookies } from "next/headers";
+import { z } from "zod";
 import { uuidSchema } from "@sinc/validation";
 import { createSupabaseServerClient } from "@/lib/supabase/server";
+import { isProductionRuntime } from "@/lib/env/server";
+import { parseJsonBody } from "@/lib/http/api-handler";
 import { getSafeErrorMessage } from "@/lib/http/errors";
+import { enforceRateLimit, RATE_LIMIT_POLICIES } from "@/lib/http/rate-limit";
+
+const activateWorkspaceSchema = z.object({
+  organizationId: uuidSchema,
+});
 
 export async function POST(request: NextRequest) {
   try {
-    let body: unknown;
-    try {
-      body = await request.json();
-    } catch {
-      return NextResponse.json({ error: "Request body must be valid JSON" }, { status: 400 });
-    }
-    const parsed = uuidSchema.safeParse((body as { organizationId?: unknown } | null)?.organizationId);
-    if (!parsed.success) {
-      return NextResponse.json({ error: "Invalid workspace identifier" }, { status: 400 });
-    }
+    const rateLimited = await enforceRateLimit(
+      { key: "workspaces.active", ...RATE_LIMIT_POLICIES.workspaceSwitch },
+      { request }
+    );
+    if (rateLimited) return rateLimited;
+
+    const parsedBody = await parseJsonBody(request, activateWorkspaceSchema, "Invalid workspace identifier");
+    if (!parsedBody.ok) return parsedBody.response;
+    const organizationId = parsedBody.data.organizationId;
 
     const supabase = await createSupabaseServerClient();
     const {
@@ -39,7 +46,7 @@ export async function POST(request: NextRequest) {
     const { data: membership, error: membershipError } = await supabase
       .from("organization_members")
       .select("organization_id")
-      .eq("organization_id", parsed.data)
+      .eq("organization_id", organizationId)
       .eq("user_id", profile.id)
       .eq("status", "ACTIVE")
       .maybeSingle();
@@ -49,14 +56,14 @@ export async function POST(request: NextRequest) {
     }
 
     const cookieStore = await cookies();
-    cookieStore.set("sinc_org_id", parsed.data, {
+    cookieStore.set("sinc_org_id", organizationId, {
       httpOnly: true,
-      secure: process.env.NODE_ENV === "production",
+      secure: isProductionRuntime(),
       sameSite: "lax",
       path: "/",
       maxAge: 60 * 60 * 24 * 30,
     });
-    return NextResponse.json({ ok: true, organizationId: parsed.data });
+    return NextResponse.json({ ok: true, organizationId });
   } catch (error) {
     console.error("workspaces.activate failed", getSafeErrorMessage(error));
     return NextResponse.json({ error: "Unable to switch workspace" }, { status: 500 });

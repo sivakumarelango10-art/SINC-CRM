@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useState, type ReactNode } from "react";
 import { hasPermission, type Permission, type Role } from "@sinc/permissions";
 import { WorkspaceSwitcher } from "@/components/workspace/workspace-switcher";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 import {
   Activity,
   ArrowUpRight,
@@ -78,7 +80,7 @@ export function CrmShell({
   async function signOut() {
     setSigningOut(true);
     try {
-      await fetch("/api/auth/logout", { method: "POST" });
+      await apiClient.post(API_ROUTES.auth.logout);
     } finally {
       window.location.replace("/login");
     }

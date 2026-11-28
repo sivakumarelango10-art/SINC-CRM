@@ -2,6 +2,8 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { Plus, Search, Users, RefreshCw } from "lucide-react";
 import { PaginationBar } from "@/components/pagination-bar";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 type CompanyOption = { id: string; name: string };
 type Contact = {
@@ -48,9 +50,11 @@ export function ContactsClient({
     let active = true;
     const loadCompanies = async () => {
       try {
-        const response = await fetch("/api/companies?page=1&limit=100", { cache: "no-store" });
-        const json = await response.json();
-        if (response.ok && active) {
+        const json = await apiClient.get<{ data?: CompanyOption[] }>(API_ROUTES.companies.list, {
+          page: 1,
+          limit: 100,
+        });
+        if (active) {
           setCompanies(json.data ?? []);
         }
       } catch {
@@ -68,10 +72,11 @@ export function ContactsClient({
     const run = async () => {
       setError("");
       try {
-        const q = new URLSearchParams({ page: String(page), limit: "20", search });
-        const response = await fetch(`/api/contacts?${q}`, { cache: "no-store" });
-        const json = await response.json();
-        if (!response.ok) throw new Error(json.error ?? "Unable to load contacts");
+        const json = await apiClient.get<{ data?: Contact[]; total?: number; totalPages?: number }>(
+          API_ROUTES.contacts.list,
+          { page, limit: 20, search },
+          "Unable to load contacts"
+        );
         if (active) {
           setRows(json.data ?? []);
           setTotal(json.total ?? 0);
@@ -94,20 +99,18 @@ export function ContactsClient({
     setSaving(true);
     setError("");
     try {
-      const response = await fetch("/api/contacts", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
+      await apiClient.post(
+        API_ROUTES.contacts.create,
+        {
           firstName,
           lastName,
           email,
           phone,
           jobTitle,
           companyId: companyId || undefined,
-        }),
-      });
-      const json = await response.json();
-      if (!response.ok) throw new Error(json.error ?? "Unable to create contact");
+        },
+        "Unable to create contact"
+      );
       setShowForm(false);
       setFirstName("");
       setLastName("");

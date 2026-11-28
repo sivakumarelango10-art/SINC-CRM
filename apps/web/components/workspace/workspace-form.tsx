@@ -2,6 +2,8 @@
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
+import { API_ROUTES } from "@/lib/constants/api-routes";
+import { apiClient } from "@/services/api-client";
 
 export function WorkspaceForm() {
   const router = useRouter();
@@ -24,12 +26,9 @@ export function WorkspaceForm() {
       if (rpcError) throw rpcError;
       if (!data) throw new Error("Workspace was not created. Please try again.");
 
-      const activation = await fetch("/api/workspaces/active", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ organizationId: data }),
-      });
-      if (!activation.ok) {
+      try {
+        await apiClient.post(API_ROUTES.workspaces.active, { organizationId: data });
+      } catch {
         throw new Error(
           "Workspace was created but could not be selected. Please refresh and choose it from the workspace switcher."
         );
