@@ -15,3 +15,5 @@ export const createLeadSchema=z.object({name:z.string().trim().min(1).max(180),e
 export const createDealSchema=z.object({title:z.string().trim().min(1).max(180),pipelineId:uuidSchema,stageId:uuidSchema,value:z.number().nonnegative().max(1_000_000_000),companyId:uuidSchema.optional(),leadId:uuidSchema.optional(),expectedClose:z.coerce.date().optional()});
 export const createTaskSchema=z.object({title:z.string().trim().min(1).max(180),description:z.string().max(5000).optional(),priority:z.enum(["LOW","MEDIUM","HIGH","URGENT"]).default("MEDIUM"),dueAt:z.coerce.date().optional(),assignedToId:uuidSchema.optional()});
 export const updateTaskStatusSchema=z.object({id:uuidSchema,status:z.enum(["TODO","IN_PROGRESS","DONE","CANCELLED"])});
+
+export const createActivitySchema=z.object({type:z.enum(["NOTE","EMAIL","CALL","MEETING","SMS","WHATSAPP"]),subject:z.string().trim().min(1).max(180),body:z.string().trim().max(5000).optional(),contactId:uuidSchema.optional(),dealId:uuidSchema.optional(),occurredAt:z.coerce.date().optional()});
