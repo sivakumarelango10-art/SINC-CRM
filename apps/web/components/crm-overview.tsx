@@ -1,6 +1,7 @@
 "use client";
 
 import {useEffect,useState} from "react";
+import {WorkspaceSwitcher} from "@/components/workspace/workspace-switcher";
 import {Activity,ArrowUpRight,Bell,CalendarDays,ChevronDown,Command,Contact,LayoutDashboard,ListTodo,MoreHorizontal,Plus,Search,Sparkles,Target,Users,Building2,BriefcaseBusiness,TrendingUp} from "lucide-react";
 
 type Deal={id:string;title:string;value:number|string;currency:string;status:string;created_at:string;pipeline:{name:string}|null;stage:{name:string}|null;company:{name:string}|null};
@@ -24,7 +25,7 @@ export function CRMOverview(){
  return <main className="shell">
   <aside className="sidebar">
    <div className="brand"><div className="brand-mark"><Command size={19}/></div><span>SINC<span className="brand-light"> CRM</span></span></div>
-   <button className="workspace" disabled title="Workspace switching is coming soon"><div className="workspace-logo">{initials(workspace).slice(0,1)}</div><span><b>{workspace}</b><small>CRM workspace</small></span><ChevronDown size={15}/></button>
+   <WorkspaceSwitcher currentName={workspace}/>
    <div className="nav-label">WORKSPACE</div>
    <nav>{nav.map(({label,icon:Icon,active})=><a key={label} className={active?"nav-item active":"nav-item"} href={label==="Contacts"?"/app/contacts":label==="Companies"?"/app/companies":label==="Leads"?"/app/leads":label==="Deals"?"/app/deals":label==="Tasks"?"/app/tasks":label==="Activities"?"/app/activities":"/app/dashboard"}><Icon size={17}/><span>{label}</span></a>)}</nav>
    <div className="sidebar-bottom">
