@@ -1,6 +1,7 @@
 import {describe,it,expect} from "vitest";
 import {getRolePermissions,hasPermission} from "@sinc/permissions";
 import {createCompanySchema,createContactSchema,createDealSchema,createLeadSchema,paginationSchema} from "@sinc/validation";
+import {parsePaginationParams} from "@/lib/http/pagination";
 describe("role permissions",()=>{
  it("allows sales to create contacts",()=>expect(hasPermission("sales","contacts.create")).toBe(true));
  it("does not allow viewers to create contacts",()=>expect(hasPermission("viewer","contacts.create")).toBe(false));
@@ -17,5 +18,5 @@ describe("request validation",()=>{
  it("accepts a company with a valid website",()=>expect(createCompanySchema.safeParse({name:"Northstar",website:"https://northstar.example"}).success).toBe(true));
  it("rejects an invalid lead email",()=>expect(createLeadSchema.safeParse({name:"Prospect",email:"not-an-email"}).success).toBe(false));
  it("accepts a valid lead",()=>expect(createLeadSchema.safeParse({name:"Prospect",email:"lead@example.com",estimatedValue:1000}).success).toBe(true));
- it("rejects a deal without a pipeline stage",()=>expect(createDealSchema.safeParse({title:"Opportunity",value:5000}).success).toBe(false));\n it("accepts a valid deal",()=>expect(createDealSchema.safeParse({title:"Opportunity",pipelineId:"123e4567-e89b-42d3-a456-426614174000",stageId:"123e4567-e89b-42d3-a456-426614174001",value:5000}).success).toBe(true));\n it("caps pagination at one hundred",()=>expect(paginationSchema.safeParse({page:1,limit:101}).success).toBe(false));
+ it("rejects a deal without a pipeline stage",()=>expect(createDealSchema.safeParse({title:"Opportunity",value:5000}).success).toBe(false));\n it("accepts a valid deal",()=>expect(createDealSchema.safeParse({title:"Opportunity",pipelineId:"123e4567-e89b-42d3-a456-426614174000",stageId:"123e4567-e89b-42d3-a456-426614174001",value:5000}).success).toBe(true));\n it("caps pagination at one hundred",()=>expect(paginationSchema.safeParse({page:1,limit:101}).success).toBe(false));\n it("rejects non-finite page numbers",()=>expect(parsePaginationParams(new URLSearchParams({page:"Infinity"})).success).toBe(false));\n it("uses safe defaults for missing pagination",()=>{const result=parsePaginationParams(new URLSearchParams());expect(result.success&&result.data.page).toBe(1);});
 });
