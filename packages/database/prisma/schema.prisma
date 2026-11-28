@@ -1,5 +1,5 @@
-generator client { provider = "prisma-client-js" }
-datasource db { provider = "postgresql" url = env("DATABASE_URL") directUrl = env("DIRECT_URL") }
+generator client {\n provider = "prisma-client-js"\n}
+datasource db {\n provider = "postgresql"\n url = env("DATABASE_URL")\n directUrl = env("DIRECT_URL")\n}
 enum OrganizationMode { SAAS PRIVATE }
 enum MemberStatus { INVITED ACTIVE SUSPENDED }
 enum RecordStatus { ACTIVE ARCHIVED }
