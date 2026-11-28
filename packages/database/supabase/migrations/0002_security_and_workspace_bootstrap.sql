@@ -80,7 +80,7 @@ begin
   if profile_id is null then raise exception 'User profile is not ready; retry shortly' using errcode='P0001'; end if;
 
   base_slug := coalesce(nullif(trim(both '-' from regexp_replace(lower(coalesce(workspace_slug,workspace_name)), '[^a-z0-9]+', '-', 'g')),''),'workspace');
-  final_slug := left(base_slug, seventy := 50);
+  final_slug := left(base_slug,50);
   -- Unique collision handling is deterministic and safe under concurrent signup.
   final_slug := final_slug || '-' || substr(replace(gen_random_uuid()::text,'-',''),1,8);
 
