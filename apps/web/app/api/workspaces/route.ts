@@ -11,7 +11,7 @@ export async function GET(){
   if(profileError)throw profileError;
   if(!profile)return NextResponse.json({data:[],activeOrganizationId:null});
   const {data,error}=await supabase.from("organization_members").select("organization_id,role,organization:organizations(name,currency)")
-   .eq("user_id",profile.id).eq("status","ACTIVE").order("created_at",{ascending:true});
+   .eq("user_id",profile.id).eq("status","ACTIVE").order("joined_at",{ascending:true});
   if(error)throw error;
   const cookieStore=await cookies();
   const requestedId=cookieStore.get("sinc_org_id")?.value;
