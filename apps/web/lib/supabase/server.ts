@@ -1,5 +1,7 @@
-import { createServerClient } from "@supabase/ssr";
+import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { cookies } from "next/headers";
+
+type CookieToSet = { name: string; value: string; options: CookieOptions };
 
 /** Creates a per-request Supabase client. Never use a service-role key in this client. */
 export async function createSupabaseServerClient() {
@@ -10,9 +12,9 @@ export async function createSupabaseServerClient() {
   return createServerClient(url, key, {
     cookies: {
       getAll: () => cookieStore.getAll(),
-      setAll: (values) => {
+      setAll: (values: CookieToSet[]) => {
         try { values.forEach(({ name, value, options }) => cookieStore.set(name, value, options)); }
-        catch { /* Server Components cannot write cookies; middleware refreshes sessions. */ }
+        catch { /* Server Components cannot write cookies; the Next.js proxy refreshes sessions. */ }
       }
     }
   });
