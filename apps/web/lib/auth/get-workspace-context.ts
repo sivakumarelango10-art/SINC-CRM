@@ -14,8 +14,9 @@ export async function getWorkspaceContext(){
   .eq("user_id",profile.id).eq("status","ACTIVE").order("joined_at",{ascending:true});
  let membershipQuery=buildMembershipQuery();
  if(activeOrganizationId)membershipQuery=membershipQuery.eq("organization_id",activeOrganizationId);
- let {data:membership,error:membershipError}=await membershipQuery.limit(1).maybeSingle();
- if(membershipError)throw new Error("Unable to load workspace membership.");
+ const membershipResult=await membershipQuery.limit(1).maybeSingle();
+ let membership=membershipResult.data;
+ if(membershipResult.error)throw new Error("Unable to load workspace membership.");
  if(!membership&&activeOrganizationId){
   const fallback=await buildMembershipQuery().limit(1).maybeSingle();
   if(fallback.error)throw new Error("Unable to load workspace membership.");
