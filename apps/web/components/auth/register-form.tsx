@@ -11,7 +11,7 @@ export function RegisterForm() {
    const url=process.env.NEXT_PUBLIC_SUPABASE_URL;const key=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
    if(!url||!key)throw new Error("Registration is not configured yet. Add your Supabase project settings.");
    const supabase=createBrowserClient(url,key);
-   const {error:signupError}=await supabase.auth.signUp({email,password,options:{data:{full_name:name}}});
+   const {error:signupError}=await supabase.auth.signUp({email,password,options:{data:{full_name:name},emailRedirectTo:`${window.location.origin}/auth/callback?next=/app/onboarding`}});
    if(signupError)throw signupError;
    setMessage("Check your inbox to verify your email, then sign in and create your workspace.");
   } catch(err){setError(err instanceof Error?err.message:"Unable to create account.");}
