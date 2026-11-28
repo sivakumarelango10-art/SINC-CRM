@@ -11,3 +11,12 @@ Copy .env.example into deployment secret manager. Never commit real credentials.
 
 ## Release
 Review migration and backup; deploy staging; migrate; run lint/typecheck/tests/build; run auth and tenant isolation smoke tests; deploy web and worker; migrate production with rollback plan; monitor queue depth/errors/latency; verify restore in separate environment.
+
+## Current repository deployment notes
+
+- The web application lives in `apps/web` inside a pnpm workspace. Confirm the Vercel project's Root Directory, install command and build command against the connected Vercel project before changing production settings; do not assume the default repository root is correct.
+- Configure `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `NEXT_PUBLIC_APP_URL`, `DATABASE_URL` and `DIRECT_URL` in the appropriate Vercel environments. Never expose `SUPABASE_SERVICE_ROLE_KEY` to browser code.
+- Apply Supabase migrations `0001` through `0009` in order before testing the live dashboard or CRM APIs.
+- A GitHub Actions build passing does not confirm a Vercel deployment. Verify Preview and Production deployment logs, Auth redirect URLs, environment variables and the live health/auth flows separately.
+
+A dedicated SINC CRM Supabase project and a verified Vercel deployment are not yet provisioned in this repository's release process.

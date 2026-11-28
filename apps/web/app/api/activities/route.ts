@@ -4,7 +4,7 @@ import {createActivitySchema} from "@sinc/validation";
 import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
 import {parsePaginationParams} from "@/lib/http/pagination";
 
-const activityTypes=["NOTE","EMAIL","CALL","MEETING","SMS","WHATSAPP"] as const;
+const activityTypes=["NOTE","EMAIL","CALL","MEETING","SMS","WHATSAPP","SYSTEM"] as const;
 
 export async function GET(request:NextRequest){
  try{

@@ -18,3 +18,16 @@ Derive identity from auth.uid()/verified session; resolve active membership; sco
 
 ## Production blockers
 Tighten organization insert through transactional onboarding RPC; add relationship tenant constraints; finish RLS tests for every action; define retention/export/deletion; conduct an independent penetration test.
+
+## Implemented controls
+
+- Migrations 0002–0005 harden workspace bootstrap, membership writes, tenant references, assignment membership and profile updates.
+- Migration 0006 scopes module reads to the application role matrix.
+- Migration 0007 aligns company write RLS with the `companies.manage` permission.
+- Migration 0008 exposes dashboard aggregates through a `SECURITY INVOKER` function, preserving RLS and checking workspace membership.
+- Migration 0009 prevents authenticated clients from creating `SYSTEM` activity events.
+- API handlers derive the organization from the verified session context and validate request bodies and pagination.
+
+## Verification still required
+
+The current unit tests cover permission and input-validation boundaries, but they are not a substitute for live Supabase integration tests. After provisioning the dedicated project, test every table/action against at least two organizations and all eight roles, including cross-tenant foreign-key attempts, direct PostgREST access, profile updates, and system-event spoofing. Run Supabase security advisors and verify backup/restore before production.
