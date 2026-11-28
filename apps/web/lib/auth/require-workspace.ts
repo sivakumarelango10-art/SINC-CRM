@@ -1,7 +1,9 @@
-import {redirect} from "next/navigation";
-import {getWorkspaceContext} from "@/lib/auth/get-workspace-context";
-export async function requireWorkspace(){
- const context=await getWorkspaceContext();
- if(!context)redirect("/app/onboarding");
- return context;
+import { redirect } from "next/navigation";
+import { resolveWorkspaceState } from "@/lib/auth/get-workspace-context";
+
+export async function requireWorkspace() {
+  const resolution = await resolveWorkspaceState();
+  if (resolution.status === "unauthenticated") redirect("/login");
+  if (resolution.status === "no_workspace") redirect("/app/onboarding");
+  return resolution.context;
 }
